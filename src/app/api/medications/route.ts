@@ -4,6 +4,10 @@ import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
+function clip(value: string, maxLen: number): string {
+  return value.trim().slice(0, maxLen);
+}
+
 export async function GET() {
   try {
     const items = await prisma.medications.findMany({
@@ -26,17 +30,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const medicineName =
-      typeof body?.medicine_name === 'string' ? body.medicine_name.trim() : '';
-    const dosage = typeof body?.dosage === 'string' ? body.dosage.trim() : '';
+      typeof body?.medicine_name === 'string' ? clip(body.medicine_name, 150) : '';
+    const dosage = typeof body?.dosage === 'string' ? clip(body.dosage, 50) : '';
     const frequency =
-      typeof body?.frequency === 'string' ? body.frequency.trim() : '';
+      typeof body?.frequency === 'string' ? clip(body.frequency, 50) : '';
     const reminderTime =
       typeof body?.reminder_time === 'string' && body.reminder_time.trim()
-        ? body.reminder_time.trim()
+        ? clip(body.reminder_time, 100)
         : '08:00';
     const repeatInterval =
       typeof body?.repeat_interval === 'string' && body.repeat_interval.trim()
-        ? body.repeat_interval.trim()
+        ? clip(body.repeat_interval, 50)
         : 'Setiap hari';
     const isTakenToday =
       typeof body?.is_taken_today === 'boolean' ? body.is_taken_today : false;
@@ -49,16 +53,29 @@ export async function POST(req: NextRequest) {
     }
 
     const defaultEnd = new Date();
-    defaultEnd.setDate(defaultEnd.getDate() + 7);
+    defaultEnd.setUTCDate(defaultEnd.getUTCDate() + 7);
+    let endDate = new Date(
+      Date.UTC(
+        defaultEnd.getUTCFullYear(),
+        defaultEnd.getUTCMonth(),
+        defaultEnd.getUTCDate()
+      )
+    );
 
-    let endDate: Date = defaultEnd;
     if (typeof body?.end_date === 'string' && body.end_date.trim()) {
       const dateStr = body.end_date.trim();
-      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-        ? new Date(`${dateStr}T00:00:00.000Z`)
-        : new Date(dateStr);
-      if (!Number.isNaN(parsed.getTime())) {
-        endDate = parsed;
+      const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        endDate = new Date(
+          Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+        );
+      } else {
+        const parsed = new Date(dateStr);
+        if (!Number.isNaN(parsed.getTime())) {
+          endDate = new Date(
+            Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate())
+          );
+        }
       }
     }
 
