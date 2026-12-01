@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Bell, X, Volume2, AlarmClock, RotateCcw } from 'lucide-react';
+import { Bell, X, Volume2, AlarmClock, RotateCcw, Smartphone } from 'lucide-react';
 import {
+  getActiveAlarmDeviceId,
+  getAlarmDeviceId,
   playMedicationAlarmSound,
+  setActiveAlarmDeviceId,
   startAlarmLoop,
   stopAlarmLoop,
+  unlockAlarmAudio,
 } from '@/lib/alarmSound';
 import AlarmMascot3D, { type MascotMood } from '@/components/AlarmMascot3D';
 
@@ -73,6 +77,28 @@ function addMinutesHHMM(hhmm: string, addMins: number): string {
   return `${hh}:${mm}`;
 }
 
+function getMedOwnerKey(medId: string): string {
+  return `vylora_med_owner_${medId}`;
+}
+
+function readMedOwner(medId: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(getMedOwnerKey(medId));
+  } catch {
+    return null;
+  }
+}
+
+function writeMedOwner(medId: string, deviceId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(getMedOwnerKey(medId), deviceId);
+  } catch {
+    // Abaikan jika storage diblokir
+  }
+}
+
 async function ensureNotificationPermission(): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
@@ -117,6 +143,7 @@ export default function NotificationBell() {
   const [snoozeMap, setSnoozeMap] = useState<Record<string, string>>({});
   const [triggeredSlots, setTriggeredSlots] = useState<string[]>([]);
   const [knownMedIds, setKnownMedIds] = useState<string[] | null>(null);
+  const [boundNotice, setBoundNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -129,12 +156,28 @@ export default function NotificationBell() {
       const json = (await res.json()) as HistoryPayload;
       setData(json);
 
+      const myDeviceId = getAlarmDeviceId();
       const currentIds = (json.medications || []).map((m) => m.id);
+
       setKnownMedIds((prev) => {
-        if (prev === null) return currentIds;
+        if (prev === null) {
+          // Saat pertama kali dimuat, jika belum ada pemilik perangkat untuk obat yang ada,
+          // catat perangkat aktif bila belum ada perangkat lain yang mengklaim.
+          for (const med of json.medications || []) {
+            if (!readMedOwner(med.id) && !getActiveAlarmDeviceId()) {
+              writeMedOwner(med.id, myDeviceId);
+            }
+          }
+          return currentIds;
+        }
+
         const newlyAdded = (json.medications || []).filter((m) => !prev.includes(m.id));
         if (newlyAdded.length > 0) {
           const newest = newlyAdded[0];
+          // Klaim obat yang baru dibuat pada perangkat ini sebagai perangkat target alarm
+          writeMedOwner(newest.id, myDeviceId);
+          setActiveAlarmDeviceId(myDeviceId);
+
           const jamText = normalizeTimeHHMM(newest.reminder_time) || newest.reminder_time || '';
           triggerBrowserNotification(
             'Pengingat Obat Tersimpan',
@@ -156,6 +199,9 @@ export default function NotificationBell() {
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
         loadHistory();
+        if (alarmMed && !closingAlarm) {
+          startAlarmLoop(1600);
+        }
       }
     };
 
@@ -168,10 +214,12 @@ export default function NotificationBell() {
       document.removeEventListener('visibilitychange', onFocusOrVisible);
       stopAlarmLoop();
     };
-  }, [loadHistory]);
+  }, [loadHistory, alarmMed, closingAlarm]);
 
   useEffect(() => {
     if (!data?.medications?.length) return;
+
+    const myDeviceId = getAlarmDeviceId();
 
     const checkSchedule = () => {
       const nowDate = new Date();
@@ -182,6 +230,13 @@ export default function NotificationBell() {
 
       for (const med of data.medications) {
         if (med.is_taken_today) continue;
+
+        // Pastikan alarm hanya berbunyi pada perangkat yang menyetel / mengaktifkan alarm di perangkat ini
+        const ownerDeviceId = readMedOwner(med.id) || getActiveAlarmDeviceId();
+        if (ownerDeviceId && ownerDeviceId !== myDeviceId) {
+          continue;
+        }
+
         const targetHHMM = snoozeMap[med.id] || normalizeTimeHHMM(med.reminder_time);
         if (!targetHHMM) continue;
 
@@ -191,14 +246,15 @@ export default function NotificationBell() {
           setTriggeredSlots((prev) => [...prev, slotKey]);
           setMascotMood('alarm');
           setClosingAlarm(false);
+          setOpen(false);
           setAlarmMed(activeItem);
           try {
             window.focus();
           } catch {}
-          startAlarmLoop(1500);
+          startAlarmLoop(1600);
           triggerBrowserNotification(
             `ALARM OBAT (${targetHHMM})`,
-            `Waktunya minum ${med.medicine_name} (${med.dosage}) — buka aplikasi untuk mematikan.`,
+            `Waktunya minum ${med.medicine_name} (${med.dosage}) — ketuk untuk membuka & mematikan alarm.`,
             `med-alarm-${slotKey}`
           );
           break;
@@ -207,9 +263,23 @@ export default function NotificationBell() {
     };
 
     checkSchedule();
-    const alarmTimer = setInterval(checkSchedule, 1500);
+    const alarmTimer = setInterval(checkSchedule, 1200);
     return () => clearInterval(alarmTimer);
   }, [data, snoozeMap, triggeredSlots]);
+
+  const handleBindAlarmToThisDevice = async () => {
+    await unlockAlarmAudio();
+    await ensureNotificationPermission();
+    const myDeviceId = getAlarmDeviceId();
+    setActiveAlarmDeviceId(myDeviceId);
+
+    for (const med of data?.medications || []) {
+      writeMedOwner(med.id, myDeviceId);
+    }
+
+    setBoundNotice('Alarm & audio aktif khusus di perangkat ini.');
+    setTimeout(() => setBoundNotice(null), 3500);
+  };
 
   const handleStopAlarm = () => {
     stopAlarmLoop();
@@ -224,6 +294,7 @@ export default function NotificationBell() {
 
   const handleSnoozeAlarm = () => {
     if (!alarmMed) return;
+    unlockAlarmAudio().catch(() => {});
     const baseTime = normalizeTimeHHMM(alarmMed.reminder_time) || new Date().toTimeString().slice(0, 5);
     const nextTime = addMinutesHHMM(baseTime, 5);
     setSnoozeMap((prev) => ({ ...prev, [alarmMed.id]: nextTime }));
@@ -243,7 +314,15 @@ export default function NotificationBell() {
   };
 
   const handleTestAlarm = async () => {
+    await unlockAlarmAudio();
     await ensureNotificationPermission();
+
+    const myDeviceId = getAlarmDeviceId();
+    setActiveAlarmDeviceId(myDeviceId);
+    if (data?.medications?.[0]?.id) {
+      writeMedOwner(data.medications[0].id, myDeviceId);
+    }
+
     const nowHHMM = new Date().toTimeString().slice(0, 5);
     const sampleMed: MedicationItem = data?.medications?.[0]
       ? { ...data.medications[0], reminder_time: nowHHMM }
@@ -262,7 +341,7 @@ export default function NotificationBell() {
     try {
       window.focus();
     } catch {}
-    startAlarmLoop(1500);
+    startAlarmLoop(1600);
     triggerBrowserNotification(
       `ALARM OBAT (${nowHHMM})`,
       `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) — klik Matikan untuk menghentikan.`,
@@ -273,6 +352,7 @@ export default function NotificationBell() {
   const handleBellClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    await unlockAlarmAudio();
     await ensureNotificationPermission();
     setOpen((prev) => !prev);
   };
@@ -313,7 +393,10 @@ export default function NotificationBell() {
     if (data.medications.length > 0) {
       const medsText = data.medications
         .slice(0, 2)
-        .map((m) => `${m.medicine_name} (${m.dosage})`)
+        .map((m) => {
+          const jam = normalizeTimeHHMM(m.reminder_time);
+          return `${m.medicine_name} (${m.dosage}${jam ? ` • ${jam}` : ''})`;
+        })
         .join(', ');
       items.push({
         key: `med-done-${data.medications.length}-${data.medications[0]?.id ?? ''}`,
@@ -419,7 +502,10 @@ export default function NotificationBell() {
         </span>
         <button
           type="button"
-          onClick={() => playMedicationAlarmSound()}
+          onClick={() => {
+            unlockAlarmAudio().catch(() => {});
+            startAlarmLoop(1600);
+          }}
           className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/30"
         >
           <Volume2 size={14} />
@@ -501,7 +587,7 @@ export default function NotificationBell() {
 
       {open && !alarmMed && (
         <div className="fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-2xl backdrop-blur-sm sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div>
               <h2 className="text-xs font-bold text-slate-800">Aktivitas Tercatat</h2>
               <p className="text-[10px] text-slate-500">
@@ -525,6 +611,20 @@ export default function NotificationBell() {
                 <X size={15} />
               </button>
             </div>
+          </div>
+
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/70">
+            <span className="text-[10px] font-medium text-slate-600">
+              {boundNotice || 'Kunci alarm ke HP & buka izin suara'}
+            </span>
+            <button
+              type="button"
+              onClick={handleBindAlarmToThisDevice}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
+            >
+              <Smartphone size={12} />
+              Aktifkan di HP
+            </button>
           </div>
 
           {activeItems.length === 0 ? (
