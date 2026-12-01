@@ -62,7 +62,7 @@ export default function HomePage() {
             <Flower2 size={24} />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-[#9C4260] leading-tight">Femora Care</h1>
+            <h1 className="text-lg font-bold text-[#9C4260] leading-tight">Vylora Care</h1>
             <p className="text-[11px] text-gray-500">Your Health, Your Care, Your Confidence.</p>
           </div>
         </div>
