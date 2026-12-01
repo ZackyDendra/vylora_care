@@ -1,80 +1,114 @@
-generator client {
-  provider = "prisma-client-js"
+import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+
+export const dynamic = 'force-dynamic';
+
+function clip(value: string, maxLen: number): string {
+  return value.trim().slice(0, maxLen);
 }
 
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+export async function GET() {
+  try {
+    const items = await prisma.medications.findMany({
+      orderBy: { created_at: 'desc' },
+    });
+    return NextResponse.json({ medications: items });
+  } catch (error) {
+    console.error('GET /api/medications ERROR:', error);
+    const message =
+      error instanceof Error ? error.message : 'Gagal mengambil jadwal obat.';
+    return NextResponse.json(
+      { error: 'Gagal mengambil jadwal obat.', details: message },
+      { status: 500 }
+    );
+  }
 }
 
-model users {
-  id                 String               @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  name               String               @db.VarChar(100)
-  email              String               @unique @db.VarChar(150)
-  password           String?              @db.VarChar(255)
-  daily_water_target Int?                 @default(2000)
-  created_at         DateTime?            @default(now()) @db.Timestamptz(6)
-  water_logs         water_logs[]
-  urinary_logs       urinary_logs[]
-  womens_health_logs womens_health_logs[]
-  medications        medications[]
-}
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
 
-model water_logs {
-  id        String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id   String?   @db.Uuid
-  amount_ml Int
-  logged_at DateTime? @default(now()) @db.Timestamptz(6)
-  users     users?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-}
+    const medicineName =
+      typeof body?.medicine_name === 'string' ? clip(body.medicine_name, 150) : '';
+    const dosage = typeof body?.dosage === 'string' ? clip(body.dosage, 50) : '';
+    const frequency =
+      typeof body?.frequency === 'string' ? clip(body.frequency, 50) : '';
+    const reminderTime =
+      typeof body?.reminder_time === 'string' && body.reminder_time.trim()
+        ? clip(body.reminder_time, 100)
+        : '08:00';
+    const repeatInterval =
+      typeof body?.repeat_interval === 'string' && body.repeat_interval.trim()
+        ? clip(body.repeat_interval, 50)
+        : 'Setiap hari';
+    const isTakenToday =
+      typeof body?.is_taken_today === 'boolean' ? body.is_taken_today : false;
 
-model urinary_logs {
-  id                    String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id               String?   @db.Uuid
-  log_time              String    @db.VarChar(10)
-  log_date              DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
-  pain_during_urination Boolean?  @default(false)
-  incomplete_emptying   Boolean?  @default(false)
-  cloudy_or_bloody      Boolean?  @default(false)
-  created_at            DateTime? @default(now()) @db.Timestamptz(6)
-  users                 users?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-}
+    if (!medicineName || !dosage || !frequency) {
+      return NextResponse.json(
+        { error: 'Nama obat, dosis, dan frekuensi wajib diisi.' },
+        { status: 400 }
+      );
+    }
 
-model womens_health_logs {
-  id             String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id        String?   @db.Uuid
-  color          String    @db.VarChar(50)
-  texture        String    @db.VarChar(50)
-  amount         String    @db.VarChar(50)
-  odor           String    @db.VarChar(50)
-  has_itching    Boolean?  @default(false)
-  has_irritation Boolean?  @default(false)
-  has_pain       Boolean?  @default(false)
-  logged_date    DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
-  created_at     DateTime? @default(now()) @db.Timestamptz(6)
-  users          users?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-}
+    const defaultEnd = new Date();
+    defaultEnd.setUTCDate(defaultEnd.getUTCDate() + 7);
+    let endDate = new Date(
+      Date.UTC(
+        defaultEnd.getUTCFullYear(),
+        defaultEnd.getUTCMonth(),
+        defaultEnd.getUTCDate()
+      )
+    );
 
-model medications {
-  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  user_id         String?   @db.Uuid
-  medicine_name   String    @db.VarChar(150)
-  dosage          String    @db.VarChar(50)
-  frequency       String    @db.VarChar(50)
-  reminder_time   String    @db.VarChar(100)
-  repeat_interval String?   @default("Setiap hari") @db.VarChar(50)
-  end_date        DateTime  @db.Date
-  is_taken_today  Boolean?  @default(false)
-  created_at      DateTime? @default(now()) @db.Timestamptz(6)
-  users           users?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
-}
+    if (typeof body?.end_date === 'string' && body.end_date.trim()) {
+      const dateStr = body.end_date.trim();
+      const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        endDate = new Date(
+          Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+        );
+      } else {
+        const parsed = new Date(dateStr);
+        if (!Number.isNaN(parsed.getTime())) {
+          endDate = new Date(
+            Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate())
+          );
+        }
+      }
+    }
 
-model health_educations {
-  id         String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
-  category   String    @db.VarChar(50)
-  title      String    @db.VarChar(200)
-  subtitle   String    @db.VarChar(255)
-  content    String
-  icon_type  String?   @db.VarChar(50)
-  created_at DateTime? @default(now()) @db.Timestamptz(6)
+    const createData: Prisma.medicationsCreateInput = {
+      medicine_name: medicineName,
+      dosage,
+      frequency,
+      reminder_time: reminderTime,
+      repeat_interval: repeatInterval,
+      end_date: endDate,
+      is_taken_today: isTakenToday,
+    };
+
+    const created = await prisma.medications.create({
+      data: createData,
+    });
+
+    return NextResponse.json({ id: created.id, data: created }, { status: 201 });
+  } catch (error) {
+    console.error('POST /api/medications ERROR:', error);
+
+    let message = 'Gagal menyimpan pengingat obat.';
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      message = `Prisma [${error.code}]: ${error.message.split('\n').pop() || error.message}`;
+    } else if (error instanceof Prisma.PrismaClientValidationError) {
+      message = `Validasi Prisma gagal: ${error.message.split('\n').pop() || error.message}`;
+    } else if (error instanceof Error) {
+      message = error.message;
+    }
+
+    return NextResponse.json(
+      { error: 'Gagal menyimpan pengingat.', details: message },
+      { status: 500 }
+    );
+  }
 }

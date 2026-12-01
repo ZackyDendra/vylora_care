@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Pill, Bell, Info, Bookmark, Clock, Plus, X } from 'lucide-react';
+import {
+  getAlarmDeviceId,
+  setActiveAlarmDeviceId,
+  unlockAlarmAudio,
+} from '@/lib/alarmSound';
 
 interface MedicationRow {
   id: string;
@@ -76,7 +81,7 @@ export default function MedicationsPage() {
 
   const loadMedications = useCallback(async () => {
     try {
-      const res = await fetch('/api/medications', { cache: 'no-store' });
+      const res = await fetch(`/api/medications?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const json = await res.json();
       if (Array.isArray(json.medications)) {
@@ -104,7 +109,8 @@ export default function MedicationsPage() {
   };
 
   const handleSlotChange = (index: number, nextValue: string) => {
-    setCustomSlots((prev) => prev.map((slot, idx) => (idx === index ? nextValue : slot)));
+    const normalized = normalizeHHMM(nextValue) || nextValue;
+    setCustomSlots((prev) => prev.map((slot, idx) => (idx === index ? normalized : slot)));
   };
 
   const handleRemoveSlot = (index: number) => {
@@ -112,7 +118,7 @@ export default function MedicationsPage() {
   };
 
   const handleAddSlot = () => {
-    const normalized = normalizeHHMM(newSlotTime) || newSlotTime;
+    const normalized = normalizeHHMM(newSlotTime);
     if (!normalized) return;
     setCustomSlots((prev) => (prev.includes(normalized) ? prev : [...prev, normalized]));
   };
@@ -126,10 +132,17 @@ export default function MedicationsPage() {
       return;
     }
 
-    const cleanedSlots = customSlots
-      .map((s) => normalizeHHMM(s) || s.trim())
-      .filter(Boolean);
-    const finalSlots = cleanedSlots.length > 0 ? cleanedSlots : [form.reminder_time];
+    unlockAlarmAudio().catch(() => {});
+
+    const cleanedSlots = Array.from(
+      new Set(
+        customSlots
+          .map((s) => normalizeHHMM(s) || s.trim())
+          .filter(Boolean)
+      )
+    );
+    const fallbackStart = normalizeHHMM(form.reminder_time) || form.reminder_time || '08:00';
+    const finalSlots = cleanedSlots.length > 0 ? cleanedSlots : [fallbackStart];
     const slotsText = finalSlots.join(', ');
 
     setSaving(true);
@@ -138,31 +151,43 @@ export default function MedicationsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
           medicine_name: form.medicine_name.trim(),
           dosage: form.dosage.trim(),
+          frequency: form.frequency,
           reminder_time: slotsText,
+          repeat_interval: form.repeat_interval,
+          end_date: form.end_date,
         }),
       });
 
       const rawText = await res.text();
-      let data: { error?: string; message?: string } = {};
+      let data: { id?: string; error?: string; message?: string; details?: string } = {};
       try {
         data = rawText ? JSON.parse(rawText) : {};
       } catch {
         setFeedback({
           type: 'error',
-          text: `Respons tidak valid (HTTP ${res.status}): ${rawText.slice(0, 120)}`,
+          text: `Respons tidak valid (HTTP ${res.status}): ${rawText.slice(0, 140)}`,
         });
         return;
       }
 
       if (!res.ok) {
+        const baseErr = data.error || data.message || `Gagal menyimpan pengingat (HTTP ${res.status}).`;
+        const detailErr = data.details ? ` — ${data.details}` : '';
         setFeedback({
           type: 'error',
-          text: data.error || data.message || `Gagal menyimpan pengingat (HTTP ${res.status}).`,
+          text: `${baseErr}${detailErr}`,
         });
         return;
+      }
+
+      const myDeviceId = getAlarmDeviceId();
+      setActiveAlarmDeviceId(myDeviceId);
+      if (data.id && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(`vylora_med_owner_${data.id}`, myDeviceId);
+        } catch {}
       }
 
       setFeedback({
@@ -200,7 +225,7 @@ export default function MedicationsPage() {
 
       {feedback && (
         <div
-          className={`rounded-2xl p-3 text-xs font-medium border ${
+          className={`rounded-2xl p-3 text-xs font-medium border break-words ${
             feedback.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
               : 'bg-rose-50 border-rose-200 text-rose-600'

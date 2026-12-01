@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const reminderTime =
       typeof body?.reminder_time === 'string' && body.reminder_time.trim()
         ? body.reminder_time.trim()
-        : '';
+        : '08:00';
     const repeatInterval =
       typeof body?.repeat_interval === 'string' && body.repeat_interval.trim()
         ? body.repeat_interval.trim()
@@ -41,22 +41,25 @@ export async function POST(req: NextRequest) {
     const isTakenToday =
       typeof body?.is_taken_today === 'boolean' ? body.is_taken_today : false;
 
-    const defaultEnd = new Date();
-    defaultEnd.setDate(defaultEnd.getDate() + 7);
-
-    let endDate: Date = defaultEnd;
-    if (typeof body?.end_date === 'string' && body.end_date.trim()) {
-      const parsed = new Date(`${body.end_date.trim()}T00:00:00.000Z`);
-      if (!Number.isNaN(parsed.getTime())) {
-        endDate = parsed;
-      }
-    }
-
     if (!medicineName || !dosage || !frequency) {
       return NextResponse.json(
         { error: 'Nama obat, dosis, dan frekuensi wajib diisi.' },
         { status: 400 }
       );
+    }
+
+    const defaultEnd = new Date();
+    defaultEnd.setDate(defaultEnd.getDate() + 7);
+
+    let endDate: Date = defaultEnd;
+    if (typeof body?.end_date === 'string' && body.end_date.trim()) {
+      const dateStr = body.end_date.trim();
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+        ? new Date(`${dateStr}T00:00:00.000Z`)
+        : new Date(dateStr);
+      if (!Number.isNaN(parsed.getTime())) {
+        endDate = parsed;
+      }
     }
 
     const createData: Prisma.medicationsCreateInput = {
@@ -76,8 +79,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: created.id, data: created }, { status: 201 });
   } catch (error) {
     console.error('POST /api/medications ERROR:', error);
-    const message =
-      error instanceof Error ? error.message : 'Gagal menyimpan pengingat obat.';
+
+    let message = 'Gagal menyimpan pengingat obat.';
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      message = `Prisma [${error.code}]: ${error.message.split('\n').pop() || error.message}`;
+    } else if (error instanceof Prisma.PrismaClientValidationError) {
+      message = `Validasi Prisma gagal: ${error.message.split('\n').pop() || error.message}`;
+    } else if (error instanceof Error) {
+      message = error.message;
+    }
+
     return NextResponse.json(
       { error: 'Gagal menyimpan pengingat.', details: message },
       { status: 500 }
