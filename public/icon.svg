@@ -1,0 +1,6 @@
+Set-Content -Path "public\icon.svg" -Encoding utf8 -Value @'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="44" fill="#B85D7A"/>
+  <path d="M96 142c-26-18-46-36-46-58 0-15 12-27 26-27 9 0 16 4 20 11 4-7 11-11 20-11 14 0 26 12 26 27 0 22-20 40-46 58z" fill="#ffffff"/>
+</svg>
+'@

@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #f3f4f6;
+}
+
+/* Sembunyikan bottom navigation saat modal bacaan edukasi terbuka */
+body[data-education-modal-open="true"] nav,
+body[data-education-modal-open="true"] [data-bottom-nav] {
+  display: none !important;
+}
+
+@keyframes flowerBloomIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-35deg) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.1) rotate(8deg) translateY(-3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg) translateY(0px);
+  }
+}
+
+@keyframes flowerIdleSway {
+  0%, 100% {
+    transform: translateY(0px) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(4deg);
+  }
+}
+
+@keyframes flowerSpinPop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  45% {
+    transform: scale(1.22) rotate(180deg);
+  }
+  100% {
+    transform: scale(1) rotate(360deg);
+  }
+}
+
+@keyframes petalFloatDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) translateX(0px) rotate(0deg) scale(0.7);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(260px) translateX(18px) rotate(140deg) scale(1);
+  }
+}
+
+.animate-flower-bloom {
+  animation: flowerBloomIn 0.85s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-flower-idle {
+  animation: flowerIdleSway 3.4s ease-in-out infinite;
+}
+
+.animate-flower-pop {
+  animation: flowerSpinPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-petal-fall {
+  animation: petalFloatDown linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flower-bloom,
+  .animate-flower-idle,
+  .animate-flower-pop,
+  .animate-petal-fall {
+    animation: none !important;
+  }
+}

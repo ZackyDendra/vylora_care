@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Vylora Care",
+  "short_name": "Vylora Care",
+  "description": "Your Health, Your Care, Your Confidence.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FDF2F6",
+  "theme_color": "#B85D7A",
+  "categories": ["health", "medical", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
