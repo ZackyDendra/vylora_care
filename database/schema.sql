@@ -6,9 +6,14 @@ CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
+    password TEXT NOT NULL,
     daily_water_target INT DEFAULT 2000,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Pastikan kolom password ada jika tabel users sudah terlanjur dibuat
+ALTER TABLE IF EXISTS users
+ADD COLUMN IF NOT EXISTS password TEXT;
 
 -- 2. Tabel Water Logs (Water Tracker)
 CREATE TABLE IF NOT EXISTS water_logs (
@@ -71,8 +76,8 @@ CREATE TABLE IF NOT EXISTS health_educations (
 );
 
 -- Seed Data Awal
-INSERT INTO users (id, name, email, daily_water_target) 
-VALUES ('11111111-1111-1111-1111-111111111111', 'Femora Friend', 'friend@femoracare.id', 2000)
+INSERT INTO users (id, name, email, password, daily_water_target) 
+VALUES ('11111111-1111-1111-1111-111111111111', 'Femora Friend', 'friend@femoracare.id', 'placeholder_password', 2000)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO health_educations (category, title, subtitle, content, icon_type) VALUES
