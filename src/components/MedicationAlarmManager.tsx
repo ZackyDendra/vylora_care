@@ -1,18 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { startAlarmLoop, stopAlarmLoop } from '@/lib/alarmSound';
 import {
-  startAlarmLoop,
-  stopAlarmLoop,
-  unlockAlarmAudio,
-} from '@/lib/alarmSound';
+  buildAlarmNotificationId,
+  cancelMedicationAlarm,
+  syncMedicationAlarms,
+} from '@/lib/nativeAlarm';
 
-interface MedicationItem {
+export interface MedicationItem {
   id: string;
   medicine_name: string;
   dosage: string;
   reminder_time: string;
   is_taken_today?: boolean;
+}
+
+interface MedicationAlarmManagerProps {
+  medications: MedicationItem[];
+  onMarkTaken?: (medication: MedicationItem, hhmm: string) => Promise<void> | void;
 }
 
 function getCurrentHHMM(): string {
@@ -24,11 +31,19 @@ function getCurrentHHMM(): string {
 
 export default function MedicationAlarmManager({
   medications,
-}: {
-  medications: MedicationItem[];
-}) {
+  onMarkTaken,
+}: MedicationAlarmManagerProps) {
   const [activeAlarm, setActiveAlarm] = useState<MedicationItem | null>(null);
+  const [activeHHMM, setActiveHHMM] = useState<string>('');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const triggeredMinuteRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    syncMedicationAlarms(medications).catch((err) => {
+      console.error('Gagal sinkronisasi alarm native:', err);
+    });
+  }, [medications]);
 
   useEffect(() => {
     const checkSchedule = () => {
@@ -50,7 +65,11 @@ export default function MedicationAlarmManager({
       if (dueMed) {
         triggeredMinuteRef.current = `${todayKey}_${dueMed.id}_${currentHHMM}`;
         setActiveAlarm(dueMed);
-        startAlarmLoop(1200);
+        setActiveHHMM(currentHHMM);
+
+        if (!Capacitor.isNativePlatform()) {
+          startAlarmLoop(1200);
+        }
       }
     };
 
@@ -59,9 +78,41 @@ export default function MedicationAlarmManager({
     return () => clearInterval(interval);
   }, [medications]);
 
-  const handleStopAlarm = () => {
+  const dismissCurrentAlarm = async () => {
     stopAlarmLoop();
+
+    if (activeAlarm && activeHHMM && Capacitor.isNativePlatform()) {
+      const notifId = buildAlarmNotificationId(activeAlarm.id, activeHHMM);
+      await cancelMedicationAlarm(notifId).catch(() => {});
+    }
+
     setActiveAlarm(null);
+    setActiveHHMM('');
+  };
+
+  const handleStopAlarm = async () => {
+    if (isSubmitting) return;
+    await dismissCurrentAlarm();
+  };
+
+  const handleMarkAsTaken = async () => {
+    if (!activeAlarm || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const medToUpdate = activeAlarm;
+      const hhmmToLog = activeHHMM || getCurrentHHMM();
+
+      if (onMarkTaken) {
+        await onMarkTaken(medToUpdate, hhmmToLog);
+      }
+
+      await dismissCurrentAlarm();
+    } catch (err) {
+      console.error('Gagal menandai obat sudah diminum:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!activeAlarm) return null;
@@ -79,13 +130,25 @@ export default function MedicationAlarmManager({
           Dosis: {activeAlarm.dosage} • Pukul {activeAlarm.reminder_time}
         </p>
 
-        <button
-          type="button"
-          onClick={handleStopAlarm}
-          className="mt-6 w-full rounded-xl bg-rose-600 py-3.5 text-base font-bold text-white shadow-lg active:scale-95"
-        >
-          Matikan Alarm
-        </button>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleMarkAsTaken}
+            className="w-full rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-lg transition active:scale-95 disabled:opacity-60"
+          >
+            {isSubmitting ? 'Menyimpan...' : 'Sudah Diminum'}
+          </button>
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={handleStopAlarm}
+            className="w-full rounded-xl border border-slate-200 bg-slate-100 py-3 text-sm font-semibold text-slate-700 transition active:scale-95 disabled:opacity-60"
+          >
+            Matikan Alarm
+          </button>
+        </div>
       </div>
     </div>
   );
