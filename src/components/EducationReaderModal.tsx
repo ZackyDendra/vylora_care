@@ -18,34 +18,6 @@ interface EducationReaderModalProps {
   onClose: () => void;
 }
 
-const EXTRA_ISK_SECTIONS = `Penyebab ISK:
-• Bakteri E. coli dari saluran cerna masuk ke saluran kemih melalui uretra.
-• Kebiasaan menahan buang air kecil dan kurang minum air putih.
-• Cara membersihkan area genital yang kurang tepat (misalnya dari belakang ke depan) atau pakaian/pembalut yang lembap dan terlalu ketat.
-• Aktivitas seksual, kehamilan, sumbatan/batu saluran kemih, atau penggunaan kateter urin.
-
-Gejala ISK:
-• Nyeri, perih, atau panas saat buang air kecil (anyang-anyangan).
-• Sering buang air kecil dalam jumlah sedikit dan terasa tidak tuntas.
-• Urine tampak keruh, berbau menyengat, atau kemerahan.
-• Nyeri di perut bagian bawah; bila disertai demam, menggigil, mual, atau nyeri pinggang, segera periksakan ke dokter.`;
-
-function buildDisplayContent(article: EducationArticle): string {
-  const base = (article.content ?? '').trim();
-  const titleLower = (article.title ?? '').toLowerCase();
-  const contentLower = base.toLowerCase();
-
-  if (titleLower.includes('mengenal isk')) {
-    const hasCauses = contentLower.includes('penyebab');
-    const hasSymptoms = contentLower.includes('gejala');
-    if (!hasCauses || !hasSymptoms) {
-      return [base, EXTRA_ISK_SECTIONS].filter(Boolean).join('\n\n');
-    }
-  }
-
-  return base;
-}
-
 function TopicIllustration({
   category,
   title,
@@ -202,8 +174,7 @@ export default function EducationReaderModal({
 
   if (!article) return null;
 
-  const displayContent = buildDisplayContent(article);
-  const paragraphs = displayContent
+  const paragraphs = (article.content ?? '')
     .split(/\n\n+|\r\n\r\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
