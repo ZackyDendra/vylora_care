@@ -112,8 +112,11 @@ export default function HealthEducationPage() {
 
   useEffect(() => {
     let isMounted = true;
-    fetch('/api/education')
-      .then((res) => res.json())
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+    fetch('/api/education', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!isMounted) return;
         if (Array.isArray(data) && data.length > 0) {
@@ -122,11 +125,14 @@ export default function HealthEducationPage() {
       })
       .catch(() => {})
       .finally(() => {
+        clearTimeout(timeoutId);
         if (isMounted) setLoading(false);
       });
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, []);
 
