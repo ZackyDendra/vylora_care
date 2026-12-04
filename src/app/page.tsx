@@ -79,7 +79,7 @@ export default function HomePage() {
             <p className="text-xs text-[#A34D69] mt-0.5">Tetap semangat, kamu hebat!</p>
           </div>
           <Flower2 size={42} className="text-[#C76B88] opacity-80" />
-        </div>
+        </div>r
       </div>
 
       {/* Ringkasan Hari Ini */}
@@ -90,7 +90,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
               <Droplet size={15} className="text-blue-500" />
               <span>Minum Air</span>
-            </div>
+            </div>4
             <p className="text-sm font-bold text-slate-800">
               {summary.water.current}{' '}
               <span className="text-xs font-normal text-gray-400">/ {summary.water.target} ml</span>
