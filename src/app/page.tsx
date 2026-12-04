@@ -71,7 +71,7 @@ export default function HomePage() {
       {/* Greeting Banner */}
       <div>
         <h2 className="text-xl font-bold text-slate-800">Hai, {userName}!</h2>
-        <p className="text-xs text-gray-500 mb-3">Yuk jaga kesehatanmu hari ini âœ¨</p>
+        <p className="text-xs text-gray-500 mb-3">Yuk jaga kesehatanmu hari ini ✨</p>
 
         <div className="bg-gradient-to-r from-[#F9DCE5] to-[#F4D0DC] rounded-2xl p-4 flex items-center justify-between shadow-sm">
           <div>
@@ -79,7 +79,7 @@ export default function HomePage() {
             <p className="text-xs text-[#A34D69] mt-0.5">Tetap semangat, kamu hebat!</p>
           </div>
           <Flower2 size={42} className="text-[#C76B88] opacity-80" />
-        </div>r
+        </div>
       </div>
 
       {/* Ringkasan Hari Ini */}
@@ -90,7 +90,7 @@ export default function HomePage() {
             <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
               <Droplet size={15} className="text-blue-500" />
               <span>Minum Air</span>
-            </div>4
+            </div>
             <p className="text-sm font-bold text-slate-800">
               {summary.water.current}{' '}
               <span className="text-xs font-normal text-gray-400">/ {summary.water.target} ml</span>
