@@ -18,6 +18,34 @@ interface EducationReaderModalProps {
   onClose: () => void;
 }
 
+const EXTRA_ISK_SECTIONS = `Penyebab ISK:
+• Bakteri E. coli dari saluran cerna masuk ke saluran kemih melalui uretra.
+• Kebiasaan menahan buang air kecil dan kurang minum air putih.
+• Cara membersihkan area genital yang kurang tepat (misalnya dari belakang ke depan) atau pakaian/pembalut yang lembap dan terlalu ketat.
+• Aktivitas seksual, kehamilan, sumbatan/batu saluran kemih, atau penggunaan kateter urin.
+
+Gejala ISK:
+• Nyeri, perih, atau panas saat buang air kecil (anyang-anyangan).
+• Sering buang air kecil dalam jumlah sedikit dan terasa tidak tuntas.
+• Urine tampak keruh, berbau menyengat, atau kemerahan.
+• Nyeri di perut bagian bawah; bila disertai demam, menggigil, mual, atau nyeri pinggang, segera periksakan ke dokter.`;
+
+function buildDisplayContent(article: EducationArticle): string {
+  const base = (article.content ?? '').trim();
+  const titleLower = (article.title ?? '').toLowerCase();
+  const contentLower = base.toLowerCase();
+
+  if (titleLower.includes('mengenal isk')) {
+    const hasCauses = contentLower.includes('penyebab');
+    const hasSymptoms = contentLower.includes('gejala');
+    if (!hasCauses || !hasSymptoms) {
+      return [base, EXTRA_ISK_SECTIONS].filter(Boolean).join('\n\n');
+    }
+  }
+
+  return base;
+}
+
 function TopicIllustration({
   category,
   title,
@@ -69,7 +97,6 @@ function TopicIllustration({
       <div className="flex h-40 w-full flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 via-pink-50 to-orange-50 p-4">
         <svg viewBox="0 0 180 100" className="h-24 w-44" aria-hidden="true">
           <ellipse cx="90" cy="50" rx="68" ry="38" fill="#ffffff" fillOpacity="0.85" />
-          {/* Ilustrasi pasangan ginjal & saluran menuju kandung kemih */}
           <path
             d="M62 25 C50 25, 44 35, 46 47 C48 57, 56 62, 64 59 C69 57, 70 50, 67 45 C65 41, 68 36, 71 33 C71 28, 67 25, 62 25 Z"
             fill="#fda4af"
@@ -175,7 +202,8 @@ export default function EducationReaderModal({
 
   if (!article) return null;
 
-  const paragraphs = article.content
+  const displayContent = buildDisplayContent(article);
+  const paragraphs = displayContent
     .split(/\n\n+|\r\n\r\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
