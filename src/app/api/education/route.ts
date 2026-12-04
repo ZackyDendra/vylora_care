@@ -31,7 +31,7 @@ export async function GET() {
       orderBy: { created_at: 'asc' },
     });
 
-    const normalized = items.map((item) => {
+    const normalized: Array<Record<string, unknown>> = items.map((item) => {
       const titleLower = (item.title ?? '').toLowerCase();
       if (titleLower.includes('mengenal isk')) {
         return {
@@ -39,16 +39,20 @@ export async function GET() {
           content: MENGENAL_ISK_CONTENT,
         };
       }
-      return item;
+      return { ...item };
     });
 
     const hasCauses = normalized.some((item) =>
-      (item.title ?? '').toLowerCase().includes('penyebab isk')
+      String(item.title ?? '')
+        .toLowerCase()
+        .includes('penyebab isk')
     );
 
     if (!hasCauses) {
       const kenalIndex = normalized.findIndex((item) =>
-        (item.title ?? '').toLowerCase().includes('mengenal isk')
+        String(item.title ?? '')
+          .toLowerCase()
+          .includes('mengenal isk')
       );
       if (kenalIndex >= 0) {
         normalized.splice(kenalIndex + 1, 0, PENYEBAB_ISK_ARTICLE);
