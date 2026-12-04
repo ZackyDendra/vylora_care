@@ -9,6 +9,7 @@ import {
   Pill,
   HeartPulse,
   Flower2,
+  AlertCircle,
   ChevronRight,
 } from 'lucide-react';
 import EducationReaderModal, {
@@ -20,21 +21,19 @@ const FALLBACK_ARTICLES: EducationArticle[] = [
     id: '1',
     category: 'ISK',
     title: 'Mengenal ISK',
-    subtitle: 'Apa itu ISK? Kenali penyebab dan gejalanya lebih dalam.',
+    subtitle: 'Apa itu ISK dan angka kejadiannya di Indonesia.',
     content:
-      'Infeksi Saluran Kemih (ISK) adalah infeksi akibat mikroorganisme—paling sering bakteri Escherichia coli (E. coli)—yang masuk dan berkembang biak di saluran kemih (uretra, kandung kemih, ureter, hingga ginjal). Di Indonesia, angka kejadian ISK diperkirakan berada di kisaran 90–100 kasus per 100.000 penduduk per tahun (sekitar 180.000 kasus baru per tahun menurut rujukan Depkes RI), dan lebih sering terjadi pada wanita.\n\n' +
-      'Penyebab ISK:\n' +
-      '• Bakteri E. coli dari saluran cerna masuk ke saluran kemih melalui uretra.\n' +
-      '• Kebiasaan menahan buang air kecil dan kurang minum air putih.\n' +
-      '• Cara membersihkan area genital yang kurang tepat (misalnya dari belakang ke depan) atau pakaian/pembalut yang lembap dan terlalu ketat.\n' +
-      '• Aktivitas seksual, kehamilan, sumbatan/batu saluran kemih, atau penggunaan kateter urin.\n\n' +
-      'Gejala ISK:\n' +
-      '• Nyeri, perih, atau panas saat buang air kecil (anyang-anyangan).\n' +
-      '• Sering buang air kecil dalam jumlah sedikit dan terasa tidak tuntas.\n' +
-      '• Urine tampak keruh, berbau menyengat, atau kemerahan.\n' +
-      '• Nyeri di perut bagian bawah; bila disertai demam, menggigil, mual, atau nyeri pinggang, segera periksakan ke dokter.\n\n' +
-      'Mengenali tanda sejak awal membantu penanganan lebih cepat sehingga infeksi tidak menyebar ke saluran kemih atas.',
+      'Infeksi Saluran Kemih (ISK) terjadi ketika bakteri masuk ke saluran kemih dan berkembang biak di kandung kemih. Di Indonesia, angka kejadian ISK diperkirakan berada di kisaran 90–100 kasus per 100.000 penduduk per tahun (sekitar 180.000 kasus baru per tahun menurut rujukan Depkes RI), dan lebih sering terjadi pada wanita.\n\nGejala umum yang sering dirasakan meliputi nyeri atau perih saat buang air kecil, anyang-anyangan, sering buang air kecil dalam jumlah sedikit, serta urine tampak keruh atau berbau menyengat.',
     icon_type: 'kidney',
+  },
+  {
+    id: '5',
+    category: 'ISK',
+    title: 'Penyebab ISK',
+    subtitle: 'Faktor pemicu bakteri masuk dan berkembang biak di saluran kemih.',
+    content:
+      'Penyebab utama ISK adalah masuknya bakteri—paling sering Escherichia coli (E. coli) dari saluran cerna—ke saluran kemih melalui uretra.\n\nBeberapa faktor risiko dan pemicu lainnya meliputi:\n• Kebiasaan menahan buang air kecil terlalu lama dan kurang minum air putih.\n• Cara membersihkan area genital yang kurang tepat (misalnya dari belakang ke depan).\n• Pakaian dalam atau pembalut yang lembap, kurang menyerap keringat, atau terlalu ketat.\n• Aktivitas seksual, kehamilan, sumbatan/batu saluran kemih, atau penggunaan kateter urin.',
+    icon_type: 'alert',
   },
   {
     id: '2',
@@ -66,6 +65,9 @@ const FALLBACK_ARTICLES: EducationArticle[] = [
 ];
 
 function getArticleStyle(iconType?: string | null, category?: string) {
+  if (iconType === 'alert') {
+    return { Icon: AlertCircle, bg: 'bg-amber-100 text-amber-600' };
+  }
   if (iconType === 'flower' || category === 'Keputihan') {
     return { Icon: Flower2, bg: 'bg-pink-100 text-[#B85D7A]' };
   }
@@ -76,6 +78,28 @@ function getArticleStyle(iconType?: string | null, category?: string) {
     return { Icon: Pill, bg: 'bg-blue-100 text-blue-500' };
   }
   return { Icon: HeartPulse, bg: 'bg-rose-100 text-rose-500' };
+}
+
+function mergeArticlesWithCausesCard(apiItems: EducationArticle[]): EducationArticle[] {
+  const hasCausesCard = apiItems.some((item) =>
+    (item.title ?? '').toLowerCase().includes('penyebab isk')
+  );
+  if (hasCausesCard) {
+    return apiItems;
+  }
+
+  const causesCard = FALLBACK_ARTICLES.find((a) => a.id === '5')!;
+  const kenalIndex = apiItems.findIndex((item) =>
+    (item.title ?? '').toLowerCase().includes('mengenal isk')
+  );
+
+  if (kenalIndex >= 0) {
+    const copy = [...apiItems];
+    copy.splice(kenalIndex + 1, 0, causesCard);
+    return copy;
+  }
+
+  return [causesCard, ...apiItems];
 }
 
 export default function HealthEducationPage() {
@@ -93,7 +117,7 @@ export default function HealthEducationPage() {
       .then((data) => {
         if (!isMounted) return;
         if (Array.isArray(data) && data.length > 0) {
-          setArticles(data);
+          setArticles(mergeArticlesWithCausesCard(data));
         }
       })
       .catch(() => {})
