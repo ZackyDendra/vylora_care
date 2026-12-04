@@ -44,11 +44,11 @@ export default function HomePage() {
   }, []);
 
   const mainMenus = [
-    { title: 'Water Tracker', href: '/water', icon: GlassWater, bg: 'bg-blue-50 text-blue-500' },
-    { title: 'Urinary Tracker', href: '/urinary', icon: Droplet, bg: 'bg-purple-50 text-purple-500' },
-    { title: 'Medication Reminder', href: '/medication', icon: Pill, bg: 'bg-pink-50 text-pink-500' },
-    { title: "Women's Health", href: '/womens-health', icon: Flower2, bg: 'bg-rose-50 text-rose-500' },
-    { title: 'Health Education', href: '/education', icon: BookOpen, bg: 'bg-indigo-50 text-indigo-500' },
+    { title: 'Minum Air', href: '/water', icon: GlassWater, bg: 'bg-blue-50 text-blue-500' },
+    { title: 'Catatan Urine', href: '/urinary', icon: Droplet, bg: 'bg-purple-50 text-purple-500' },
+    { title: 'Pengingat Obat', href: '/medication', icon: Pill, bg: 'bg-pink-50 text-pink-500' },
+    { title: 'Kesehatan Wanita', href: '/womens-health', icon: Flower2, bg: 'bg-rose-50 text-rose-500' },
+    { title: 'Edukasi Kesehatan', href: '/education', icon: BookOpen, bg: 'bg-indigo-50 text-indigo-500' },
     { title: 'Riwayat', href: '/history', icon: History, bg: 'bg-teal-50 text-teal-600' },
     { title: 'Profil', href: '/profile', icon: User, bg: 'bg-violet-50 text-violet-500' },
   ];
