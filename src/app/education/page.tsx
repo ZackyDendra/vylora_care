@@ -65,13 +65,14 @@ const FALLBACK_ARTICLES: EducationArticle[] = [
 ];
 
 function getArticleStyle(iconType?: string | null, category?: string) {
+  const cleanCat = (category ?? '').trim().toLowerCase();
   if (iconType === 'alert') {
     return { Icon: AlertCircle, bg: 'bg-amber-100 text-amber-600' };
   }
-  if (iconType === 'flower' || category === 'Keputihan') {
+  if (iconType === 'flower' || cleanCat.includes('keputihan')) {
     return { Icon: Flower2, bg: 'bg-pink-100 text-[#B85D7A]' };
   }
-  if (iconType === 'shield' || category === 'Pencegahan') {
+  if (iconType === 'shield' || cleanCat.includes('pencegahan')) {
     return { Icon: ShieldCheck, bg: 'bg-teal-100 text-teal-600' };
   }
   if (iconType === 'pill') {
@@ -80,26 +81,43 @@ function getArticleStyle(iconType?: string | null, category?: string) {
   return { Icon: HeartPulse, bg: 'bg-rose-100 text-rose-500' };
 }
 
-function mergeArticlesWithCausesCard(apiItems: EducationArticle[]): EducationArticle[] {
-  const hasCausesCard = apiItems.some((item) =>
-    (item.title ?? '').toLowerCase().includes('penyebab isk')
-  );
-  if (hasCausesCard) {
-    return apiItems;
-  }
+function ensureRequiredArticles(apiItems: EducationArticle[]): EducationArticle[] {
+  const normalized = apiItems.map((item, idx) => ({
+    ...item,
+    id: String(item.id ?? idx + 1),
+    category: (item.category ?? 'ISK').trim() || 'ISK',
+    title: item.title ?? 'Materi Edukasi',
+    subtitle: item.subtitle ?? '',
+    content: item.content ?? '',
+  }));
 
   const causesCard = FALLBACK_ARTICLES.find((a) => a.id === '5')!;
-  const kenalIndex = apiItems.findIndex((item) =>
-    (item.title ?? '').toLowerCase().includes('mengenal isk')
-  );
+  const keputihanCard = FALLBACK_ARTICLES.find((a) => a.id === '4')!;
 
-  if (kenalIndex >= 0) {
-    const copy = [...apiItems];
-    copy.splice(kenalIndex + 1, 0, causesCard);
-    return copy;
+  const hasCausesCard = normalized.some((item) =>
+    (item.title ?? '').toLowerCase().includes('penyebab isk')
+  );
+  if (!hasCausesCard) {
+    const kenalIndex = normalized.findIndex((item) =>
+      (item.title ?? '').toLowerCase().includes('mengenal isk')
+    );
+    if (kenalIndex >= 0) {
+      normalized.splice(kenalIndex + 1, 0, causesCard);
+    } else {
+      normalized.unshift(causesCard);
+    }
   }
 
-  return [causesCard, ...apiItems];
+  const hasKeputihanCard = normalized.some(
+    (item) =>
+      (item.category ?? '').trim().toLowerCase().includes('keputihan') ||
+      (item.title ?? '').toLowerCase().includes('keputihan')
+  );
+  if (!hasKeputihanCard) {
+    normalized.push(keputihanCard);
+  }
+
+  return normalized;
 }
 
 export default function HealthEducationPage() {
@@ -120,7 +138,7 @@ export default function HealthEducationPage() {
       .then((data) => {
         if (!isMounted) return;
         if (Array.isArray(data) && data.length > 0) {
-          setArticles(mergeArticlesWithCausesCard(data));
+          setArticles(ensureRequiredArticles(data));
         }
       })
       .catch(() => {})
@@ -139,9 +157,17 @@ export default function HealthEducationPage() {
   const filtered =
     selectedCategory === 'Semua'
       ? articles
-      : articles.filter(
-          (a) => a.category.toLowerCase() === selectedCategory.toLowerCase()
-        );
+      : articles.filter((a) => {
+          const cat = (a.category ?? '').trim().toLowerCase();
+          const target = selectedCategory.trim().toLowerCase();
+          if (target === 'keputihan') {
+            return (
+              cat.includes('keputihan') ||
+              (a.title ?? '').toLowerCase().includes('keputihan')
+            );
+          }
+          return cat === target || cat.includes(target);
+        });
 
   return (
     <div className="p-5 space-y-4">

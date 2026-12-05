@@ -74,6 +74,7 @@ function formatArticles(
   const normalized: Array<Record<string, unknown>> = rawItems.map((item) => {
     const cleanCategory = String(item.category ?? '').trim();
     const titleLower = String(item.title ?? '').toLowerCase();
+
     if (titleLower.includes('mengenal isk')) {
       return {
         ...item,
@@ -81,9 +82,21 @@ function formatArticles(
         content: MENGENAL_ISK_CONTENT,
       };
     }
+
+    if (
+      cleanCategory.toLowerCase().includes('keputihan') ||
+      titleLower.includes('keputihan')
+    ) {
+      return {
+        ...item,
+        category: 'Keputihan',
+        icon_type: item.icon_type ?? 'flower',
+      };
+    }
+
     return {
       ...item,
-      category: cleanCategory,
+      category: cleanCategory || 'ISK',
     };
   });
 
@@ -107,7 +120,14 @@ function formatArticles(
   }
 
   const hasKeputihan = normalized.some(
-    (item) => String(item.category ?? '').trim().toLowerCase() === 'keputihan'
+    (item) =>
+      String(item.category ?? '')
+        .trim()
+        .toLowerCase()
+        .includes('keputihan') ||
+      String(item.title ?? '')
+        .toLowerCase()
+        .includes('keputihan')
   );
 
   if (!hasKeputihan) {
@@ -134,7 +154,9 @@ export async function GET() {
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json(FALLBACK_API_ARTICLES);
     }
-    return NextResponse.json(formatArticles(items as Array<Record<string, unknown>>));
+    return NextResponse.json(
+      formatArticles(items as Array<Record<string, unknown>>)
+    );
   } catch {
     return NextResponse.json(FALLBACK_API_ARTICLES);
   }
