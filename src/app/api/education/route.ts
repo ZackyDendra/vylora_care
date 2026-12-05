@@ -27,6 +27,16 @@ const PENYEBAB_ISK_ARTICLE: Record<string, unknown> = {
   icon_type: 'alert',
 };
 
+const KEPUTIHAN_ARTICLE: Record<string, unknown> = {
+  id: '4',
+  category: 'Keputihan',
+  title: 'Memahami Keputihan Normal vs Tidak Normal',
+  subtitle: 'Kenali ciri keputihan sehat dan tanda yang perlu diwaspadai.',
+  content:
+    'Keputihan normal umumnya bening atau putih susu, encer hingga agak kental sesuai fase siklus, dan tidak berbau menyengat.\n\nJika muncul bau tajam atau amis, perubahan warna mencolok (seperti kehijauan atau keabu-abuan), gatal, iritasi, atau nyeri panggul, sebaiknya periksakan ke tenaga medis.',
+  icon_type: 'flower',
+};
+
 const FALLBACK_API_ARTICLES: Array<Record<string, unknown>> = [
   {
     id: '1',
@@ -55,29 +65,26 @@ const FALLBACK_API_ARTICLES: Array<Record<string, unknown>> = [
       'Gunakan antibiotik hanya sesuai anjuran serta resep dokter dan habiskan sesuai durasi yang ditentukan meskipun keluhan nyeri atau anyang-anyangan sudah mulai berkurang.\n\nMenghentikan antibiotik lebih awal berisiko membuat bakteri bertahan dan memicu kekambuhan.',
     icon_type: 'pill',
   },
-  {
-    id: '4',
-    category: 'Keputihan',
-    title: 'Memahami Keputihan Normal vs Tidak Normal',
-    subtitle: 'Kenali ciri keputihan sehat dan tanda yang perlu diwaspadai.',
-    content:
-      'Keputihan normal umumnya bening atau putih susu, encer hingga agak kental sesuai fase siklus, dan tidak berbau menyengat.\n\nJika muncul bau tajam atau amis, perubahan warna mencolok (seperti kehijauan atau keabu-abuan), gatal, iritasi, atau nyeri panggul, sebaiknya periksakan ke tenaga medis.',
-    icon_type: 'flower',
-  },
+  KEPUTIHAN_ARTICLE,
 ];
 
 function formatArticles(
   rawItems: Array<Record<string, unknown>>
 ): Array<Record<string, unknown>> {
   const normalized: Array<Record<string, unknown>> = rawItems.map((item) => {
+    const cleanCategory = String(item.category ?? '').trim();
     const titleLower = String(item.title ?? '').toLowerCase();
     if (titleLower.includes('mengenal isk')) {
       return {
         ...item,
+        category: cleanCategory || 'ISK',
         content: MENGENAL_ISK_CONTENT,
       };
     }
-    return { ...item };
+    return {
+      ...item,
+      category: cleanCategory,
+    };
   });
 
   const hasCauses = normalized.some((item) =>
@@ -97,6 +104,14 @@ function formatArticles(
     } else {
       normalized.unshift(PENYEBAB_ISK_ARTICLE);
     }
+  }
+
+  const hasKeputihan = normalized.some(
+    (item) => String(item.category ?? '').trim().toLowerCase() === 'keputihan'
+  );
+
+  if (!hasKeputihan) {
+    normalized.push(KEPUTIHAN_ARTICLE);
   }
 
   return normalized;
