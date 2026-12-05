@@ -13,7 +13,7 @@ Gejala ISK:
 
 Mengenali tanda sejak awal membantu penanganan lebih cepat sehingga infeksi tidak menyebar ke saluran kemih atas.`;
 
-const PENYEBAB_ISK_ARTICLE = {
+const PENYEBAB_ISK_ARTICLE: Record<string, unknown> = {
   id: '5',
   category: 'ISK',
   title: 'Penyebab ISK',
@@ -27,7 +27,7 @@ const PENYEBAB_ISK_ARTICLE = {
   icon_type: 'alert',
 };
 
-const FALLBACK_API_ARTICLES = [
+const FALLBACK_API_ARTICLES: Array<Record<string, unknown>> = [
   {
     id: '1',
     category: 'ISK',
@@ -66,8 +66,10 @@ const FALLBACK_API_ARTICLES = [
   },
 ];
 
-function formatArticles(rawItems: Array<Record<string, unknown>>) {
-  const normalized = rawItems.map((item) => {
+function formatArticles(
+  rawItems: Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
+  const normalized: Array<Record<string, unknown>> = rawItems.map((item) => {
     const titleLower = String(item.title ?? '').toLowerCase();
     if (titleLower.includes('mengenal isk')) {
       return {
