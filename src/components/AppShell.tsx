@@ -7,7 +7,7 @@ import NotificationBell from '@/components/NotificationBell';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isAuthPage =
+  const isStandalonePage =
     pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/privacy-policy';
@@ -23,12 +23,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={`w-full max-w-[430px] bg-gradient-to-b from-[#FDF2F6] via-[#FAF6F8] to-[#F3EFF6] min-h-screen shadow-xl relative flex flex-col justify-between ${
-        isAuthPage
+        isStandalonePage
           ? 'pb-6'
           : "pb-24 has-[[data-education-modal-open='true']]:pb-0"
       }`}
     >
-      {!isAuthPage && (
+      {!isStandalonePage && (
         <div className="pointer-events-none fixed top-4 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-40 flex justify-end pr-4">
           <div className="pointer-events-auto">
             <NotificationBell />
@@ -38,7 +38,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex-1 overflow-y-auto">{children}</main>
 
-      {!isAuthPage && <BottomNav />}
+      {!isStandalonePage && <BottomNav />}
     </div>
   );
 }

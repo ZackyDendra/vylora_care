@@ -1,4 +1,5 @@
 'use client';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, BookOpen, History, User } from 'lucide-react';
@@ -13,22 +14,32 @@ export default function BottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 w-full max-w-[430px] bg-white/95 backdrop-blur-md border-t border-pink-100 px-6 py-2.5 flex justify-between items-center z-50">
+    <nav className="fixed bottom-0 z-50 flex w-full max-w-[430px] items-center justify-between border-t border-pink-100 bg-white/95 px-6 py-2.5 backdrop-blur-md">
       {menus.map((item) => {
         const Icon = item.icon;
         const active = pathname === item.href;
+
         return (
           <Link
             key={item.name}
             href={item.href}
-            className={`flex flex-col items-center gap-1 text-xs font-medium transition ${
-              active ? 'text-[#B85D7A]' : 'text-gray-400 hover:text-gray-600'
+            aria-current={active ? 'page' : undefined}
+            className={`group flex flex-col items-center gap-1 rounded-xl px-2 py-1 text-xs transition ${
+              active
+                ? 'font-semibold text-[#B85D7A]'
+                : 'font-medium text-slate-600 hover:text-[#B85D7A]'
             }`}
           >
-            <div className={`p-1.5 rounded-xl ${active ? 'bg-[#FCE4EC]' : ''}`}>
-              <Icon size={20} />
+            <div
+              className={`rounded-xl p-1.5 transition ${
+                active
+                  ? 'bg-[#FCE4EC] text-[#B85D7A]'
+                  : 'bg-slate-100/80 text-slate-600 group-hover:bg-[#FCE4EC]/60 group-hover:text-[#B85D7A]'
+              }`}
+            >
+              <Icon size={21} strokeWidth={active ? 2.4 : 2.15} />
             </div>
-            <span>{item.name}</span>
+            <span className="leading-tight tracking-tight">{item.name}</span>
           </Link>
         );
       })}
