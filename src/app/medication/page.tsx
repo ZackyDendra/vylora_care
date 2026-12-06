@@ -374,4 +374,50 @@ export default function MedicationsPage() {
 
         <div className="flex items-center gap-2 text-xs text-indigo-700 pt-1">
           <Info size={16} />
-          <span className
+          <span className="font-medium">Sesuai resep dokter</span>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving}
+        className="w-full py-3.5 rounded-full bg-[#B85D7A] text-white font-semibold text-sm shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
+      >
+        <Bookmark size={16} />
+        {saving ? 'Menyimpan...' : 'Simpan Pengingat'}
+      </button>
+
+      <div className="bg-white/90 rounded-2xl p-4 shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold text-slate-800">Daftar Obat Tersimpan</h2>
+          <span className="text-[11px] font-semibold text-slate-500">{medications.length} obat</span>
+        </div>
+
+        {medications.length === 0 ? (
+          <p className="text-xs text-slate-500 py-2">Belum ada jadwal obat tersimpan.</p>
+        ) : (
+          <div className="space-y-2">
+            {medications.map((med) => (
+              <div
+                key={med.id}
+                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-slate-800">
+                    {med.medicine_name} <span className="font-normal text-slate-600">({med.dosage})</span>
+                  </p>
+                  <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
+                    {med.is_taken_today ? 'Sudah diminum' : 'Aktif'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-600">
+                  {med.frequency} • Jam: <span className="font-semibold text-slate-800">{med.reminder_time || '-'}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </form>
+  );
+}
