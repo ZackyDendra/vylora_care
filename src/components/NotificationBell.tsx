@@ -406,7 +406,6 @@ export default function NotificationBell() {
   }[] = [];
 
   for (const act of recordedActivities) {
-    const isTaken = act.type === 'taken_medication';
     const timeLabel = act.timestamp
       ? new Date(act.timestamp).toLocaleTimeString('id-ID', {
           hour: '2-digit',
@@ -414,18 +413,31 @@ export default function NotificationBell() {
         })
       : '';
 
+    let tag = 'Jadwal Obat';
+    let cardStyle = 'border-rose-200/80 bg-rose-50/70';
+    let badgeStyle = 'bg-rose-100 text-rose-800';
+    let href = '/history?tab=medication';
+
+    if (act.type === 'taken_medication') {
+      tag = 'Sudah Minum';
+      cardStyle = 'border-emerald-200/80 bg-emerald-50/70';
+      badgeStyle = 'bg-emerald-100 text-emerald-800';
+      href = '/history?tab=medication';
+    } else if (act.type === 'urinary_log') {
+      tag = 'Pantauan BAK';
+      cardStyle = 'border-purple-200/80 bg-purple-50/70';
+      badgeStyle = 'bg-purple-100 text-purple-800';
+      href = '/history?tab=urinary';
+    }
+
     items.push({
       key: `activity-${act.id}`,
-      tag: isTaken ? 'Sudah Minum' : 'Jadwal Obat',
+      tag,
       title: act.title,
       desc: `${act.detail}${timeLabel ? ` • Dicatat ${timeLabel}` : ''}`,
-      cardStyle: isTaken
-        ? 'border-emerald-200/80 bg-emerald-50/70'
-        : 'border-rose-200/80 bg-rose-50/70',
-      badgeStyle: isTaken
-        ? 'bg-emerald-100 text-emerald-800'
-        : 'bg-rose-100 text-rose-800',
-      href: '/history?tab=medication',
+      cardStyle,
+      badgeStyle,
+      href,
     });
   }
 

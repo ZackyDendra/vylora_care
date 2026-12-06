@@ -1,6 +1,11 @@
+export type ActivityType =
+  | 'setup_medication'
+  | 'taken_medication'
+  | 'urinary_log';
+
 export interface RecordedActivity {
   id: string;
-  type: 'setup_medication' | 'taken_medication';
+  type: ActivityType;
   title: string;
   detail: string;
   timestamp: string;
