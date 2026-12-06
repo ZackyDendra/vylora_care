@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Pill, Bell, Info, Bookmark, Clock, Plus, X } from 'lucide-react';
+import { recordActivity } from '@/lib/activityLog';
 import {
   getAlarmDeviceId,
   setActiveAlarmDeviceId,
@@ -127,7 +128,10 @@ export default function MedicationsPage() {
     e.preventDefault();
     setFeedback(null);
 
-    if (!form.medicine_name.trim() || !form.dosage.trim()) {
+    const trimmedName = form.medicine_name.trim();
+    const trimmedDosage = form.dosage.trim();
+
+    if (!trimmedName || !trimmedDosage) {
       setFeedback({ type: 'error', text: 'Harap isi nama obat dan dosis.' });
       return;
     }
@@ -151,8 +155,8 @@ export default function MedicationsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          medicine_name: form.medicine_name.trim(),
-          dosage: form.dosage.trim(),
+          medicine_name: trimmedName,
+          dosage: trimmedDosage,
           frequency: form.frequency,
           reminder_time: slotsText,
           repeat_interval: form.repeat_interval,
@@ -189,6 +193,12 @@ export default function MedicationsPage() {
           window.localStorage.setItem(`vylora_med_owner_${data.id}`, myDeviceId);
         } catch {}
       }
+
+      recordActivity({
+        type: 'setup_medication',
+        title: `Jadwal obat: ${trimmedName} (${trimmedDosage})`,
+        detail: `${form.frequency} • Jam ${slotsText}`,
+      });
 
       setFeedback({
         type: 'success',
@@ -364,50 +374,4 @@ export default function MedicationsPage() {
 
         <div className="flex items-center gap-2 text-xs text-indigo-700 pt-1">
           <Info size={16} />
-          <span className="font-medium">Sesuai resep dokter</span>
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        disabled={saving}
-        className="w-full py-3.5 rounded-full bg-[#B85D7A] text-white font-semibold text-sm shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
-      >
-        <Bookmark size={16} />
-        {saving ? 'Menyimpan...' : 'Simpan Pengingat'}
-      </button>
-
-      <div className="bg-white/90 rounded-2xl p-4 shadow-sm space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-bold text-slate-800">Daftar Obat Tersimpan</h2>
-          <span className="text-[11px] font-semibold text-slate-500">{medications.length} obat</span>
-        </div>
-
-        {medications.length === 0 ? (
-          <p className="text-xs text-slate-500 py-2">Belum ada jadwal obat tersimpan.</p>
-        ) : (
-          <div className="space-y-2">
-            {medications.map((med) => (
-              <div
-                key={med.id}
-                className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold text-slate-800">
-                    {med.medicine_name} <span className="font-normal text-slate-600">({med.dosage})</span>
-                  </p>
-                  <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
-                    {med.is_taken_today ? 'Sudah diminum' : 'Aktif'}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-slate-600">
-                  {med.frequency} • Jam: <span className="font-semibold text-slate-800">{med.reminder_time || '-'}</span>
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </form>
-  );
-}
+          <span className

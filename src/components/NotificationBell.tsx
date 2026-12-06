@@ -5,9 +5,13 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Bell, X, Volume2, AlarmClock, RotateCcw, Smartphone } from 'lucide-react';
 import {
+  getRecordedActivities,
+  ACTIVITY_EVENT_NAME,
+  type RecordedActivity,
+} from '@/lib/activityLog';
+import {
   getActiveAlarmDeviceId,
   getAlarmDeviceId,
-  playMedicationAlarmSound,
   setActiveAlarmDeviceId,
   startAlarmLoop,
   stopAlarmLoop,
@@ -135,6 +139,7 @@ export default function NotificationBell() {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<HistoryPayload | null>(null);
+  const [recordedActivities, setRecordedActivities] = useState<RecordedActivity[]>([]);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>([]);
   const [addingWater, setAddingWater] = useState(false);
   const [alarmMed, setAlarmMed] = useState<MedicationItem | null>(null);
@@ -142,11 +147,24 @@ export default function NotificationBell() {
   const [closingAlarm, setClosingAlarm] = useState(false);
   const [snoozeMap, setSnoozeMap] = useState<Record<string, string>>({});
   const [triggeredSlots, setTriggeredSlots] = useState<string[]>([]);
-  const [knownMedIds, setKnownMedIds] = useState<string[] | null>(null);
+  const [, setKnownMedIds] = useState<string[] | null>(null);
   const [boundNotice, setBoundNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    setRecordedActivities(getRecordedActivities());
+  }, []);
+
+  useEffect(() => {
+    const syncActivities = () => {
+      setRecordedActivities(getRecordedActivities());
+    };
+    window.addEventListener(ACTIVITY_EVENT_NAME, syncActivities);
+    window.addEventListener('storage', syncActivities);
+    return () => {
+      window.removeEventListener(ACTIVITY_EVENT_NAME, syncActivities);
+      window.removeEventListener('storage', syncActivities);
+    };
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -161,8 +179,6 @@ export default function NotificationBell() {
 
       setKnownMedIds((prev) => {
         if (prev === null) {
-          // Saat pertama kali dimuat, jika belum ada pemilik perangkat untuk obat yang ada,
-          // catat perangkat aktif bila belum ada perangkat lain yang mengklaim.
           for (const med of json.medications || []) {
             if (!readMedOwner(med.id) && !getActiveAlarmDeviceId()) {
               writeMedOwner(med.id, myDeviceId);
@@ -174,7 +190,6 @@ export default function NotificationBell() {
         const newlyAdded = (json.medications || []).filter((m) => !prev.includes(m.id));
         if (newlyAdded.length > 0) {
           const newest = newlyAdded[0];
-          // Klaim obat yang baru dibuat pada perangkat ini sebagai perangkat target alarm
           writeMedOwner(newest.id, myDeviceId);
           setActiveAlarmDeviceId(myDeviceId);
 
@@ -199,6 +214,7 @@ export default function NotificationBell() {
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
         loadHistory();
+        setRecordedActivities(getRecordedActivities());
         if (alarmMed && !closingAlarm) {
           startAlarmLoop(1600);
         }
@@ -231,7 +247,6 @@ export default function NotificationBell() {
       for (const med of data.medications) {
         if (med.is_taken_today) continue;
 
-        // Pastikan alarm hanya berbunyi pada perangkat yang menyetel / mengaktifkan alarm di perangkat ini
         const ownerDeviceId = readMedOwner(med.id) || getActiveAlarmDeviceId();
         if (ownerDeviceId && ownerDeviceId !== myDeviceId) {
           continue;
@@ -301,389 +316,3 @@ export default function NotificationBell() {
     stopAlarmLoop();
     setMascotMood('snoozed');
     setClosingAlarm(true);
-    triggerBrowserNotification(
-      `Alarm Ditunda ke ${nextTime}`,
-      `${alarmMed.medicine_name} (${alarmMed.dosage}) akan berbunyi lagi pukul ${nextTime}.`,
-      `med-snooze-${alarmMed.id}-${nextTime}`
-    );
-    setTimeout(() => {
-      setAlarmMed(null);
-      setClosingAlarm(false);
-      setMascotMood('alarm');
-    }, 650);
-  };
-
-  const handleTestAlarm = async () => {
-    await unlockAlarmAudio();
-    await ensureNotificationPermission();
-
-    const myDeviceId = getAlarmDeviceId();
-    setActiveAlarmDeviceId(myDeviceId);
-    if (data?.medications?.[0]?.id) {
-      writeMedOwner(data.medications[0].id, myDeviceId);
-    }
-
-    const nowHHMM = new Date().toTimeString().slice(0, 5);
-    const sampleMed: MedicationItem = data?.medications?.[0]
-      ? { ...data.medications[0], reminder_time: nowHHMM }
-      : {
-          id: 'test-alarm',
-          medicine_name: 'Amoxicillin',
-          dosage: '500 mg',
-          frequency: '3x sehari',
-          reminder_time: nowHHMM,
-        };
-
-    setMascotMood('alarm');
-    setClosingAlarm(false);
-    setAlarmMed(sampleMed);
-    setOpen(false);
-    try {
-      window.focus();
-    } catch {}
-    startAlarmLoop(1600);
-    triggerBrowserNotification(
-      `ALARM OBAT (${nowHHMM})`,
-      `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) — klik Matikan untuk menghentikan.`,
-      `med-test-${Date.now()}`
-    );
-  };
-
-  const handleBellClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    await unlockAlarmAudio();
-    await ensureNotificationPermission();
-    setOpen((prev) => !prev);
-  };
-
-  const handleQuickWater = async (amountMl = 250) => {
-    if (addingWater) return;
-    setAddingWater(true);
-    try {
-      const res = await fetch('/api/water', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount_ml: amountMl }),
-      });
-      if (res.ok) {
-        await loadHistory();
-      }
-    } finally {
-      setAddingWater(false);
-    }
-  };
-
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-
-  const items: {
-    key: string;
-    tag: string;
-    title: string;
-    desc: string;
-    cardStyle: string;
-    badgeStyle: string;
-    actionLabel?: string;
-    onAction?: () => void;
-    href?: string;
-  }[] = [];
-
-  if (data) {
-    if (data.medications.length > 0) {
-      const medsText = data.medications
-        .slice(0, 2)
-        .map((m) => {
-          const jam = normalizeTimeHHMM(m.reminder_time);
-          return `${m.medicine_name} (${m.dosage}${jam ? ` • ${jam}` : ''})`;
-        })
-        .join(', ');
-      items.push({
-        key: `med-done-${data.medications.length}-${data.medications[0]?.id ?? ''}`,
-        tag: 'Jadwal Obat',
-        title: 'Catatan Obat Tercatat',
-        desc: `Sudah tercatat: ${medsText}${data.medications.length > 2 ? ' dll.' : ''}.`,
-        cardStyle: 'border-rose-200/80 bg-rose-50/70',
-        badgeStyle: 'bg-rose-100 text-rose-800',
-        href: '/history?tab=medication',
-      });
-    }
-
-    const todayWaterLogs = data.water_logs.filter((w) => {
-      if (!w.logged_at) return true;
-      return new Date(w.logged_at) >= todayStart;
-    });
-    const totalWaterToday = todayWaterLogs.reduce((sum, w) => sum + Number(w.amount_ml || 0), 0);
-    const latestWater = data.water_logs[0];
-
-    if (todayWaterLogs.length > 0 || totalWaterToday > 0) {
-      const minsAgo = latestWater?.logged_at
-        ? Math.max(0, Math.floor((Date.now() - new Date(latestWater.logged_at).getTime()) / 60000))
-        : null;
-
-      items.push({
-        key: `water-done-${totalWaterToday}-${latestWater?.id ?? ''}`,
-        tag: 'Hidrasi',
-        title: `Sudah Minum: ${totalWaterToday.toLocaleString('id-ID')} ml`,
-        desc:
-          minsAgo !== null
-            ? `Catatan terakhir ${minsAgo} menit lalu (${latestWater?.amount_ml ?? 250} ml).`
-            : 'Sudah ada catatan minum air tersimpan.',
-        cardStyle: 'border-sky-200/80 bg-sky-50/70',
-        badgeStyle: 'bg-sky-100 text-sky-800',
-        actionLabel: addingWater ? 'Menyimpan...' : '+250 ml Air',
-        onAction: () => handleQuickWater(250),
-        href: '/history?tab=water',
-      });
-    }
-
-    const latestUrinary = data.urinary_logs[0];
-    if (latestUrinary) {
-      const keluhan = [
-        latestUrinary.pain_during_urination ? 'Nyeri BAK' : null,
-        latestUrinary.incomplete_emptying ? 'Tidak tuntas' : null,
-        latestUrinary.cloudy_or_bloody ? 'Keruh/berdarah' : null,
-      ]
-        .filter(Boolean)
-        .join(', ');
-
-      items.push({
-        key: `urinary-done-${latestUrinary.id}`,
-        tag: 'Pantauan Urin',
-        title: 'Catatan BAK Sudah Dicatat',
-        desc: `Tercatat jam ${latestUrinary.log_time}${keluhan ? ` - Keluhan: ${keluhan}` : ' - Tanpa keluhan'}.`,
-        cardStyle: 'border-amber-200/80 bg-amber-50/70',
-        badgeStyle: 'bg-amber-100 text-amber-800',
-        href: '/history?tab=urinary',
-      });
-    }
-
-    const latestWomens = data.womens_health_logs[0];
-    if (latestWomens) {
-      const gejala = [
-        latestWomens.has_itching ? 'Gatal' : null,
-        latestWomens.has_irritation ? 'Iritasi' : null,
-        latestWomens.has_pain ? 'Nyeri' : null,
-      ]
-        .filter(Boolean)
-        .join(', ');
-
-      items.push({
-        key: `womens-done-${latestWomens.id}`,
-        tag: 'Kesehatan Kewanitaan',
-        title: 'Catatan Kesehatan Sudah Dicatat',
-        desc: `${latestWomens.color} - ${latestWomens.texture} (${latestWomens.amount}), aroma: ${latestWomens.odor}${gejala ? `, gejala: ${gejala}` : ''}.`,
-        cardStyle: 'border-purple-200/80 bg-purple-50/70',
-        badgeStyle: 'bg-purple-100 text-purple-800',
-        href: '/history?tab=womens',
-      });
-    }
-  }
-
-  const activeItems = items.filter((i) => !dismissedKeys.includes(i.key));
-  const hasBadge = activeItems.length > 0 || Boolean(alarmMed);
-
-  const alarmModal = alarmMed ? (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 99999,
-        backgroundColor: '#1f0710',
-        backgroundImage: 'linear-gradient(180deg, #4c0519 0%, #881337 52%, #0f172a 100%)',
-        color: '#ffffff',
-      }}
-      className="flex flex-col justify-between p-6"
-    >
-      <div className="mx-auto flex w-full max-w-[430px] items-center justify-between pt-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-bold tracking-wide text-white">
-          <AlarmClock size={15} />
-          ALARM OBAT AKTIF
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            unlockAlarmAudio().catch(() => {});
-            startAlarmLoop(1600);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-white/30"
-        >
-          <Volume2 size={14} />
-          Bunyikan Lagi
-        </button>
-      </div>
-
-      <div className="mx-auto my-auto w-full max-w-[430px] text-center">
-        <AlarmMascot3D mood={mascotMood} />
-        <p className="text-6xl font-black tracking-tight text-rose-200">
-          {alarmMed.reminder_time}
-        </p>
-        <h2 className="mt-3 text-2xl font-extrabold leading-snug text-white">
-          Waktunya Minum {alarmMed.medicine_name}
-        </h2>
-        <p className="mt-2 text-sm text-rose-100">
-          Dosis: <span className="font-bold text-white">{alarmMed.dosage}</span> •{' '}
-          {alarmMed.frequency}
-        </p>
-        <p className="mx-auto mt-4 max-w-xs rounded-2xl bg-slate-950/60 px-4 py-3 text-xs font-medium text-rose-100 ring-1 ring-white/15">
-          Suara alarm akan terus berbunyi sampai kamu menekan <strong>Matikan Alarm</strong> atau{' '}
-          <strong>Tunda 5 Menit</strong>.
-        </p>
-      </div>
-
-      <div className="mx-auto w-full max-w-[430px] space-y-3 pb-3">
-        <button
-          type="button"
-          disabled={closingAlarm}
-          onClick={handleStopAlarm}
-          className="w-full rounded-2xl bg-white py-4 text-sm font-black text-rose-950 shadow-xl transition hover:bg-rose-50 active:scale-[0.99] disabled:opacity-70"
-        >
-          Matikan Alarm
-        </button>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            disabled={closingAlarm}
-            onClick={handleSnoozeAlarm}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/25 bg-slate-950/50 py-3.5 text-xs font-bold text-white transition hover:bg-slate-950/75 disabled:opacity-70"
-          >
-            <RotateCcw size={14} />
-            Tunda 5 Menit
-          </button>
-          <Link
-            href="/history?tab=medication"
-            onClick={() => {
-              stopAlarmLoop();
-              setAlarmMed(null);
-              setClosingAlarm(false);
-              setMascotMood('alarm');
-              setOpen(false);
-            }}
-            className="inline-flex items-center justify-center rounded-2xl border border-white/25 bg-slate-950/50 py-3.5 text-xs font-bold text-white transition hover:bg-slate-950/75"
-          >
-            Buka Riwayat
-          </Link>
-        </div>
-      </div>
-    </div>
-  ) : null;
-
-  return (
-    <div className="relative z-30 pointer-events-auto">
-      <button
-        type="button"
-        onClick={handleBellClick}
-        aria-label="Pemberitahuan"
-        className="relative z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:bg-rose-50"
-      >
-        <Bell size={18} />
-        {hasBadge && (
-          <span className="pointer-events-none absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
-        )}
-      </button>
-
-      {mounted && alarmModal ? createPortal(alarmModal, document.body) : null}
-
-      {open && !alarmMed && (
-        <div className="fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-2xl backdrop-blur-sm sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
-          <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div>
-              <h2 className="text-xs font-bold text-slate-800">Aktivitas Tercatat</h2>
-              <p className="text-[10px] text-slate-500">
-                {activeItems.length} catatan yang sudah dilakukan
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleTestAlarm}
-                className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
-              >
-                Tes Alarm
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Tutup panel pemberitahuan"
-                className="rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X size={15} />
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/70">
-            <span className="text-[10px] font-medium text-slate-600">
-              {boundNotice || 'Kunci alarm ke HP & buka izin suara'}
-            </span>
-            <button
-              type="button"
-              onClick={handleBindAlarmToThisDevice}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
-            >
-              <Smartphone size={12} />
-              Aktifkan di HP
-            </button>
-          </div>
-
-          {activeItems.length === 0 ? (
-            <p className="py-5 text-center text-xs text-slate-500">
-              Belum ada aktivitas yang dicatat.
-            </p>
-          ) : (
-            <div className="max-h-96 space-y-2.5 overflow-y-auto pr-0.5">
-              {activeItems.map((item) => (
-                <div
-                  key={item.key}
-                  className={`rounded-2xl border p-3.5 shadow-2xs transition ${item.cardStyle}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${item.badgeStyle}`}
-                    >
-                      {item.tag}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDismissedKeys((prev) => [...prev, item.key])}
-                      aria-label="Hapus kartu"
-                      className="text-slate-400 transition hover:text-slate-700"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-
-                  <p className="mt-1.5 text-xs font-bold text-slate-800">{item.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{item.desc}</p>
-
-                  <div className="mt-2.5 flex items-center gap-2">
-                    {item.onAction && (
-                      <button
-                        type="button"
-                        onClick={item.onAction}
-                        disabled={addingWater}
-                        className="rounded-xl bg-sky-700 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-sky-800 disabled:opacity-50"
-                      >
-                        {item.actionLabel}
-                      </button>
-                    )}
-                    {item.href && (
-                      <Link
-                        href={item.href}
-                        onClick={() => setOpen(false)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        Lihat Detail
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}

@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   RotateCcw,
 } from 'lucide-react';
+import { recordActivity } from '@/lib/activityLog';
 
 interface MedicationItem {
   id: string;
@@ -166,19 +167,29 @@ export default function HistoryPage() {
   };
 
   const handleToggleTakenToday = async (item: MedicationItem) => {
-    setBusyMedId(item.id);
+    setBusyMedId(idSafe(item.id));
     setError('');
+    const nextTakenState = !item.is_taken_today;
     try {
       const res = await fetch(`/api/medications/${item.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_taken_today: !item.is_taken_today }),
+        body: JSON.stringify({ is_taken_today: nextTakenState }),
       });
       const data = await parseJsonSafe(res, 'Gagal mengubah status obat');
       if (!res.ok) {
         setError(data.details ? `${data.error || 'Gagal mengubah status.'} (${data.details})` : data.error || 'Gagal mengubah status.');
         return;
       }
+
+      recordActivity({
+        type: 'taken_medication',
+        title: nextTakenState
+          ? `Sudah minum: ${item.medicine_name} (${item.dosage})`
+          : `Diaktifkan kembali: ${item.medicine_name} (${item.dosage})`,
+        detail: `Jam jadwal ${item.reminder_time || '-'} • ${item.frequency}`,
+      });
+
       await loadAllHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kesalahan saat memperbarui status.');
@@ -533,4 +544,8 @@ export default function HistoryPage() {
       )}
     </div>
   );
+}
+
+function idSafe(id: string) {
+  return id;
 }
