@@ -6,8 +6,9 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
+  const isPublicPage = pathname === '/privacy-policy' || pathname.startsWith('/privacy-policy/');
 
-  if (!userId && !isAuthPage) {
+  if (!userId && !isAuthPage && !isPublicPage) {
     return NextResponse.redirect(new URL('/login', req.url));
   }
 
