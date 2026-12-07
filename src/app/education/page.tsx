@@ -24,6 +24,7 @@ const ISK_PATHOPHYSIOLOGY_VIDEO = {
   title:
     'Apa Itu Infeksi Saluran Kemih (ISK)? Penyebab, Gejala, dan Cara Pencegahannya (Animasi 3D)',
   channel: 'Edu Cakra ID',
+  embedUrl: 'https://www.youtube.com/embed/yigJX5__Nck',
   url: 'http://www.youtube.com/watch?v=yigJX5__Nck',
   highlights: [
     '01:07 — Anatomi saluran kemih dan alasan wanita lebih rentan',
@@ -284,13 +285,22 @@ export default function HealthEducationPage() {
         )}
       </div>
 
-      {/* Video Patofisiologi ISK */}
+      {/* Video Patofisiologi ISK (Putar Langsung di Aplikasi) */}
       <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-pink-50 space-y-2.5">
         <div className="flex items-center gap-2">
           <PlayCircle size={18} className="text-[#B85D7A] shrink-0" />
           <h2 className="text-sm font-bold text-slate-800">
             Video Patofisiologi ISK
           </h2>
+        </div>
+        <div className="aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
+          <iframe
+            src={ISK_PATHOPHYSIOLOGY_VIDEO.embedUrl}
+            title={ISK_PATHOPHYSIOLOGY_VIDEO.title}
+            className="h-full w-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
         </div>
         <p className="text-xs font-semibold text-slate-700 leading-snug">
           {ISK_PATHOPHYSIOLOGY_VIDEO.title}
@@ -307,10 +317,10 @@ export default function HealthEducationPage() {
           href={ISK_PATHOPHYSIOLOGY_VIDEO.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#B85D7A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#9C4260] transition"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-pink-50 px-3 py-1.5 text-[11px] font-semibold text-[#9C4260] hover:bg-pink-100 transition"
         >
-          <span>Tonton Video Patofisiologi</span>
-          <ExternalLink size={14} />
+          <span>Buka di YouTube</span>
+          <ExternalLink size={13} />
         </a>
       </div>
 
