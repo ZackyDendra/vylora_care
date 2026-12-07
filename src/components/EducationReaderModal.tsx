@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { X, BookOpen } from 'lucide-react';
+import { X, BookOpen, ExternalLink, PlayCircle } from 'lucide-react';
 
 export interface EducationArticle {
   id: string;
@@ -11,6 +11,9 @@ export interface EducationArticle {
   content: string;
   image_url?: string | null;
   icon_type?: string | null;
+  video_url?: string | null;
+  video_label?: string | null;
+  references?: string[] | null;
 }
 
 interface EducationReaderModalProps {
@@ -29,7 +32,12 @@ function TopicIllustration({
 }) {
   const combined = `${category} ${title} ${iconType ?? ''}`.toLowerCase();
 
-  if (combined.includes('antibiotik') || combined.includes('pill')) {
+  if (
+    combined.includes('antibiotik') ||
+    combined.includes('farmakologi') ||
+    combined.includes('obat') ||
+    combined.includes('pill')
+  ) {
     return (
       <div className="flex h-40 w-full flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 via-pink-50 to-amber-50 p-4">
         <svg viewBox="0 0 180 100" className="h-24 w-44" aria-hidden="true">
@@ -53,7 +61,7 @@ function TopicIllustration({
           </g>
         </svg>
         <span className="mt-1 text-[11px] font-semibold text-rose-900/80">
-          Aturan Minum & Tuntasnya Terapi Obat
+          Aturan Minum & Acuan Terapi
         </span>
       </div>
     );
@@ -61,6 +69,7 @@ function TopicIllustration({
 
   if (
     combined.includes('isk') ||
+    combined.includes('patofisiologi') ||
     combined.includes('urin') ||
     combined.includes('kidney') ||
     combined.includes('saluran kemih')
@@ -180,6 +189,7 @@ export default function EducationReaderModal({
     .filter(Boolean);
 
   const hasCustomImage = Boolean(article.image_url?.trim()) && !imgError;
+  const referenceList = (article.references ?? []).map((r) => r.trim()).filter(Boolean);
 
   return (
     <div
@@ -245,6 +255,32 @@ export default function EducationReaderModal({
               </p>
             ))}
           </div>
+
+          {article.video_url?.trim() && (
+            <a
+              href={article.video_url.trim()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#9C4260] transition hover:bg-rose-100/80"
+            >
+              <span className="flex items-center gap-2">
+                <PlayCircle size={16} className="shrink-0" />
+                <span>{article.video_label?.trim() || 'Tonton Video Edukasi'}</span>
+              </span>
+              <ExternalLink size={14} className="shrink-0" />
+            </a>
+          )}
+
+          {referenceList.length > 0 && (
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-3">
+              <p className="text-[11px] font-bold text-slate-800">Referensi</p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate-500">
+                {referenceList.map((ref, idx) => (
+                  <li key={idx}>{ref}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <p className="text-[11px] leading-normal text-slate-400">
             Informasi bersifat edukatif umum dan bukan pengganti saran medis langsung.
