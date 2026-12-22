@@ -1,388 +1,441 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  BookOpen,
-  ShieldCheck,
-  Pill,
-  HeartPulse,
-  Flower2,
-  AlertCircle,
-  ChevronRight,
-  PlayCircle,
-  ExternalLink,
-  Stethoscope,
-  Sparkles,
-} from 'lucide-react';
-import EducationReaderModal, {
-  type EducationArticle,
-} from '@/components/EducationReaderModal';
+import { ArrowLeft, ChevronRight, X, Sparkles } from 'lucide-react';
 
-const ISK_PATHOPHYSIOLOGY_VIDEO = {
-  title:
-    'Apa Itu Infeksi Saluran Kemih (ISK)? Penyebab, Gejala, dan Cara Pencegahannya (Animasi 3D)',
-  channel: 'Edu Cakra ID',
-  embedUrl: 'https://www.youtube.com/embed/yigJX5__Nck',
-  url: 'http://www.youtube.com/watch?v=yigJX5__Nck',
-  highlights: [
-    '01:07 — Anatomi saluran kemih dan alasan wanita lebih rentan',
-    '02:06 — Rute ascending & bakteri E. coli uropatogenik',
-    '06:51 — Gejala klinis ISK bawah & tanda bahaya ISK atas',
-    '09:25 — Prinsip pengobatan & pencegahan harian',
-  ],
-};
+type Category = 'Semua' | 'ISK' | 'Keputihan' | 'Pencegahan';
+type EduIconKey = 'book' | 'heart' | 'alert' | 'shield' | 'pill' | 'flower';
 
-const PHARMACOLOGY_REFERENCE = {
-  disclaimer:
-    'Acuan informasi edukatif — pemilihan obat, dosis, dan durasi terapi wajib mengikuti pemeriksaan serta resep/anjuran dokter.',
-  antibiotics: [
-    'Nitrofurantoin',
-    'Trimetropim-sulfametoksazol (kotrimoksazol)',
-    'Ciprofloxacin / golongan kuinolon',
-    'Cefixime / sefalosporin, seftriakson, atau asam pipemidat (sesuai indikasi & kepekaan kuman)',
-  ],
-  symptomatic:
-    'Analgetik atau obat pereda nyeri dapat dipertimbangkan sesuai anjuran dokter untuk membantu mengurangi rasa nyeri atau perih saat berkemih.',
-  reference:
-    'Video Edu Cakra ID (09:25); Video Yoneta Srangenge (20:05); Permenkes RI / E-Campus STIKES Ibnu Sina; Repository UNW.',
-};
+interface EducationArticle {
+  id: string;
+  category: Exclude<Category, 'Semua'>;
+  title: string;
+  summary: string;
+  icon: EduIconKey;
+  badgeClass: string;
+  points: string[];
+}
 
-const NON_PHARMACOLOGY_REFERENCE = {
-  steps: [
-    'Cukupi minum air putih (umumnya minimal ±2 liter atau ±8 gelas/hari bila fungsi ginjal normal dan tidak ada pembatasan cairan dari dokter).',
-    'Jangan biasakan menahan buang air kecil agar urin tidak menggenang di kandung kemih.',
-    'Bersihkan area intim dari arah depan ke belakang setelah BAK/BAB, lalu gunakan pakaian dalam berbahan katun yang menyerap keringat dan segera ganti bila lembap.',
-    'Cegah konstipasi, cukup istirahat, dan segera periksakan ke dokter bila keluhan membaik tidak sesuai harapan atau muncul demam tinggi dan nyeri pinggang.',
-  ],
-  reference:
-    'Video Edu Cakra ID (04:30, 10:35); Video Yoneta Srangenge (09:45, 20:51); Permenkes RI; Oktavia et al. (2021).',
-};
+const CUTE_FONT_STYLE = {
+  fontFamily:
+    'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
+} as const;
 
-const FALLBACK_ARTICLES: EducationArticle[] = [
+const CATEGORIES: Category[] = ['Semua', 'ISK', 'Keputihan', 'Pencegahan'];
+
+const ARTICLES: EducationArticle[] = [
   {
-    id: '1',
+    id: 'mengenal-isk',
     category: 'ISK',
     title: 'Mengenal ISK',
-    subtitle: 'Apa itu ISK, patofisiologi singkat, dan angka kejadiannya.',
-    content:
-      'Infeksi Saluran Kemih (ISK) terjadi ketika mikroorganisme patogen masuk dan berkembang biak di saluran kemih. Di Indonesia, angka kejadian ISK cukup tinggi (sekitar 90–100 kasus per 100.000 penduduk per tahun) dan lebih sering terjadi pada wanita karena uretra yang lebih pendek serta jarak muara uretra yang berdekatan dengan area anus.\n\nGejala umum ISK bawah meliputi nyeri atau perih saat buang air kecil (disuria), anyang-anyangan, sering berkemih dalam jumlah sedikit, dorongan berkemih mendadak, atau urin keruh/berbau. Bila muncul demam, menggigil, mual/muntah, atau nyeri pinggang, waspadai infeksi saluran kemih atas.\n\nReferensi: Video Edu Cakra ID (00:00, 01:07, 06:51); Video Yoneta Srangenge (01:06, 06:55, 10:15); Kemenkes RI; Alomedika.',
-    icon_type: 'kidney',
+    summary: 'Apa itu ISK? Kenali penyebab dan gejalanya lebih dalam.',
+    icon: 'heart',
+    badgeClass: 'bg-rose-50 ring-1 ring-rose-200/90',
+    points: [
+      'Infeksi Saluran Kemih (ISK) terjadi ketika bakteri masuk ke kandung kemih atau saluran kemih.',
+      'Gejala umum meliputi anyang-anyangan, rasa perih saat buang air kecil, atau urine keruh.',
+      'Segera periksa ke tenaga kesehatan bila disertai demam, nyeri pinggang, atau mual.',
+    ],
   },
   {
-    id: '5',
+    id: 'penyebab-isk',
     category: 'ISK',
     title: 'Penyebab ISK',
-    subtitle: 'Rute ascending bakteri dan faktor risiko pemicu ISK.',
-    content:
-      'Penyebab utama ISK adalah masuknya bakteri—paling sering Escherichia coli (E. coli) uropatogenik—melalui rute ascending dari area sekitar anus/perianal ke uretra hingga kandung kemih.\n\nFaktor risiko dan pemicu lainnya meliputi:\n• Kebiasaan menahan buang air kecil terlalu lama dan kurang minum air putih.\n• Cara membersihkan area genital yang kurang tepat (dari belakang ke depan).\n• Pakaian dalam atau pembalut yang lembap, kurang menyerap keringat, atau terlalu ketat.\n• Aktivitas seksual, kehamilan, sumbatan/batu saluran kemih, diabetes melitus, atau penggunaan kateter urin.\n\nReferensi: Video Edu Cakra ID (02:06, 04:30, 05:41); Video Yoneta Srangenge (02:15, 05:45, 06:26, 08:00); Alomedika; Halodoc.',
-    icon_type: 'alert',
+    summary: 'Faktor pemicu bakteri masuk dan berkembang biak di saluran kemih.',
+    icon: 'alert',
+    badgeClass: 'bg-amber-50 ring-1 ring-amber-200/90',
+    points: [
+      'Kebiasaan menahan buang air kecil terlalu lama.',
+      'Kurang minum air putih sehingga aliran urine kurang optimal.',
+      'Arah cebok dari belakang ke depan yang memindahkan bakteri ke area uretra.',
+    ],
   },
   {
-    id: '2',
+    id: 'pencegahan',
     category: 'Pencegahan',
     title: 'Pencegahan',
-    subtitle: 'Tips menjaga kesehatan saluran kemih sehari-hari.',
-    content:
-      'Perbanyak minum air putih sekitar 2000 ml per hari (bila tidak ada kontraindikasi medis) agar aliran urin membantu membilas bakteri, jangan menahan buang air kecil terlalu lama, dan biasakan membersihkan area kewanitaan dari arah depan ke belakang.\n\nGunakan pakaian dalam berbahan katun yang menyerap keringat dan segera ganti bila lembap.\n\nReferensi: Video Edu Cakra ID (10:35); Video Yoneta Srangenge (20:51); Permenkes RI; Oktavia et al. (2021).',
-    icon_type: 'shield',
+    summary: 'Tips menjaga kesehatan saluran kemih sehari-hari.',
+    icon: 'shield',
+    badgeClass: 'bg-emerald-50 ring-1 ring-emerald-200/90',
+    points: [
+      'Penuhi kebutuhan cairan harian (umumnya sekitar 1.500–2.000 ml sesuai anjuran).',
+      'Biasakan buang air kecil setelah aktivitas fisik atau sebelum tidur.',
+      'Gunakan pakaian dalam berbahan katun yang menyerap keringat dan keringkan area intim.',
+    ],
   },
   {
-    id: '3',
+    id: 'antibiotik-tepat',
     category: 'ISK',
-    title: 'Penggunaan Antibiotik yang Tepat',
-    subtitle: 'Ikuti aturan pakai antibiotik sesuai resep dokter.',
-    content:
-      'Gunakan antibiotik hanya sesuai anjuran serta resep dokter dan habiskan sesuai durasi yang ditentukan meskipun keluhan nyeri atau anyang-anyangan sudah mulai berkurang.\n\nMenghentikan antibiotik lebih awal berisiko membuat bakteri bertahan dan memicu resistensi atau kekambuhan.\n\nReferensi: Video Edu Cakra ID (09:25); Video Yoneta Srangenge (20:05); Dipro et al. (2015); Repository UNW.',
-    icon_type: 'pill',
+    title: 'Antibiotik Tepat',
+    summary: 'Ikuti aturan pakai antibiotik sesuai resep dokter.',
+    icon: 'pill',
+    badgeClass: 'bg-sky-50 ring-1 ring-sky-200/90',
+    points: [
+      'Antibiotik hanya digunakan berdasarkan diagnosis dan resep dokter.',
+      'Habiskan sesuai durasi yang dianjurkan agar risiko resistensi bakteri tidak muncul.',
+      'Jangan berbagi sisa obat dengan orang lain meski gejalanya terlihat mirip.',
+    ],
   },
   {
-    id: '4',
+    id: 'mengenal-keputihan',
     category: 'Keputihan',
-    title: 'Memahami Keputihan Normal vs Tidak Normal',
-    subtitle: 'Kenali ciri keputihan sehat dan tanda yang perlu diwaspadai.',
-    content:
-      'Keputihan normal umumnya bening atau putih susu, encer hingga agak kental sesuai fase siklus, dan tidak berbau menyengat.\n\nJika muncul bau tajam atau amis, perubahan warna mencolok (seperti kehijauan atau keabu-abuan), gatal, iritasi, atau nyeri panggul, sebaiknya periksakan ke tenaga medis.\n\nReferensi: Panduan Kesehatan Reproduksi & Edukasi Klinis Kebidanan/Kesehatan Wanita.',
-    icon_type: 'flower',
+    title: 'Mengenal Keputihan',
+    summary: 'Bedakan keputihan normal dan tanda yang perlu diwaspadai.',
+    icon: 'flower',
+    badgeClass: 'bg-pink-50 ring-1 ring-pink-200/90',
+    points: [
+      'Keputihan normal cenderung bening atau keputih-putihan, tidak berbau menyengat, dan tidak gatal.',
+      'Perubahan warna mencolok, bau amis/menyengat, gatal hebat, atau nyeri perlu diperiksa dokter.',
+      'Hindari penggunaan cairan pembersih berparfum yang bisa mengganggu flora alami.',
+    ],
   },
 ];
 
-function getArticleStyle(iconType?: string | null, category?: string) {
-  const cleanCat = (category ?? '').trim().toLowerCase();
-  if (iconType === 'alert') {
-    return { Icon: AlertCircle, bg: 'bg-amber-100 text-amber-600' };
-  }
-  if (iconType === 'flower' || cleanCat.includes('keputihan')) {
-    return { Icon: Flower2, bg: 'bg-pink-100 text-[#B85D7A]' };
-  }
-  if (iconType === 'shield' || cleanCat.includes('pencegahan')) {
-    return { Icon: ShieldCheck, bg: 'bg-teal-100 text-teal-600' };
-  }
-  if (iconType === 'pill') {
-    return { Icon: Pill, bg: 'bg-blue-100 text-blue-500' };
-  }
-  return { Icon: HeartPulse, bg: 'bg-rose-100 text-rose-500' };
-}
-
-function ensureRequiredArticles(apiItems: EducationArticle[]): EducationArticle[] {
-  const normalized = apiItems.map((item, idx) => ({
-    ...item,
-    id: String(item.id ?? idx + 1),
-    category: (item.category ?? 'ISK').trim() || 'ISK',
-    title: item.title ?? 'Materi Edukasi',
-    subtitle: item.subtitle ?? '',
-    content: item.content ?? '',
-  }));
-
-  const causesCard = FALLBACK_ARTICLES.find((a) => a.id === '5')!;
-  const keputihanCard = FALLBACK_ARTICLES.find((a) => a.id === '4')!;
-
-  const hasCausesCard = normalized.some((item) =>
-    (item.title ?? '').toLowerCase().includes('penyebab isk')
-  );
-  if (!hasCausesCard) {
-    const kenalIndex = normalized.findIndex((item) =>
-      (item.title ?? '').toLowerCase().includes('mengenal isk')
-    );
-    if (kenalIndex >= 0) {
-      normalized.splice(kenalIndex + 1, 0, causesCard);
-    } else {
-      normalized.unshift(causesCard);
-    }
-  }
-
-  const hasKeputihanCard = normalized.some(
-    (item) =>
-      (item.category ?? '').trim().toLowerCase().includes('keputihan') ||
-      (item.title ?? '').toLowerCase().includes('keputihan')
-  );
-  if (!hasKeputihanCard) {
-    normalized.push(keputihanCard);
-  }
-
-  return normalized;
-}
-
-export default function HealthEducationPage() {
-  const [articles, setArticles] = useState<EducationArticle[]>(FALLBACK_ARTICLES);
-  const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState('Semua');
-  const [activeArticle, setActiveArticle] = useState<EducationArticle | null>(null);
-
-  const categories = ['Semua', 'ISK', 'Keputihan', 'Pencegahan'];
-
-  useEffect(() => {
-    let isMounted = true;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-    fetch('/api/education', { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setArticles(ensureRequiredArticles(data));
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        clearTimeout(timeoutId);
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, []);
-
-  const filtered =
-    selectedCategory === 'Semua'
-      ? articles
-      : articles.filter((a) => {
-          const cat = (a.category ?? '').trim().toLowerCase();
-          const target = selectedCategory.trim().toLowerCase();
-          if (target === 'keputihan') {
-            return (
-              cat.includes('keputihan') ||
-              (a.title ?? '').toLowerCase().includes('keputihan')
-            );
-          }
-          return cat === target || cat.includes(target);
-        });
+function CatFace3D({
+  className = '',
+  idSuffix = 'edu',
+}: {
+  className?: string;
+  idSuffix?: string;
+}) {
+  const coatGradId = `eduCoat-${idSuffix}`;
+  const innerEarId = `eduEar-${idSuffix}`;
 
   return (
-    <div className="p-5 pb-24 space-y-4">
-      <div className="flex items-center gap-3">
-        <Link href="/" className="p-2 bg-white rounded-full shadow-sm">
-          <ArrowLeft size={18} />
-        </Link>
-        <BookOpen size={20} className="text-indigo-500" />
-        <h1 className="text-base font-bold text-slate-800">Edukasi Kesehatan</h1>
+    <svg
+      viewBox="0 0 76 46"
+      aria-hidden="true"
+      className={`pointer-events-none shrink-0 drop-shadow-[0_2px_3px_rgba(138,38,80,0.28)] ${className}`}
+    >
+      <defs>
+        <linearGradient id={coatGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFF8FB" />
+          <stop offset="65%" stopColor="#FFD6E7" />
+          <stop offset="100%" stopColor="#F5A9C8" />
+        </linearGradient>
+        <linearGradient id={innerEarId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="100%" stopColor="#E11D48" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 24 L15 5 L29 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M16.2 20 L17.6 10.5 L24.5 16.5 Z" fill={`url(#${innerEarId})`} />
+      <path
+        d="M64 24 L61 5 L47 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M59.8 20 L58.4 10.5 L51.5 16.5 Z" fill={`url(#${innerEarId})`} />
+      <ellipse
+        cx="38"
+        cy="28"
+        rx="23"
+        ry="15.5"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+      />
+      <ellipse cx="38" cy="18.5" rx="9" ry="3.2" fill="#FFFFFF" opacity="0.7" />
+      <circle cx="29.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="28.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+      <circle cx="46.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="45.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+      <ellipse cx="23.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+      <ellipse cx="52.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+      <path d="M36 30.2 L40 30.2 L38 32.8 Z" fill="#E11D48" />
+      <path
+        d="M34.3 34.3 Q36.2 36.8 38 34.2 Q39.8 36.8 41.7 34.3"
+        fill="none"
+        stroke="#7C2C48"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function EduIcon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: EduIconKey; sizeClass?: string }) {
+  if (kind === 'book') {
+    return (
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(37,99,235,0.3)]`}>
+        <defs>
+          <linearGradient id="eduBook3d" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#93C5FD" />
+            <stop offset="100%" stopColor="#1D4ED8" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M18 10.5 C14.5 7.8 10.5 7.4 6.5 8.2 V26.5 C10.5 25.7 14.5 26.2 18 29 C21.5 26.2 25.5 25.7 29.5 26.5 V8.2 C25.5 7.4 21.5 7.8 18 10.5 Z"
+          fill="url(#eduBook3d)"
+        />
+        <path d="M18 10.5 V29" stroke="#DBEAFE" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (kind === 'heart') {
+    return (
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(225,29,72,0.32)]`}>
+        <defs>
+          <linearGradient id="eduHeart3d" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stopColor="#FDA4AF" />
+            <stop offset="55%" stopColor="#F43F5E" />
+            <stop offset="100%" stopColor="#9F1239" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M18 30.5 C18 30.5 6 22.8 6 13.8 C6 9.8 9.2 6.8 13 6.8 C15.4 6.8 17.1 8 18 9.6 C18.9 8 20.6 6.8 23 6.8 C26.8 6.8 30 9.8 30 13.8 C30 22.8 18 30.5 18 30.5 Z"
+          fill="url(#eduHeart3d)"
+        />
+        <ellipse cx="13" cy="12.5" rx="2.3" ry="1.3" transform="rotate(-25 13 12.5)" fill="#FFE4E6" opacity="0.85" />
+      </svg>
+    );
+  }
+
+  if (kind === 'alert') {
+    return (
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(217,119,6,0.32)]`}>
+        <defs>
+          <linearGradient id="eduAlert3d" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FDE68A" />
+            <stop offset="60%" stopColor="#F59E0B" />
+            <stop offset="100%" stopColor="#B45309" />
+          </linearGradient>
+        </defs>
+        <circle cx="18" cy="18" r="12" fill="url(#eduAlert3d)" />
+        <rect x="16.6" y="11" width="2.8" height="9.5" rx="1.4" fill="#FFFBEB" />
+        <circle cx="18" cy="24.2" r="1.7" fill="#FFFBEB" />
+      </svg>
+    );
+  }
+
+  if (kind === 'shield') {
+    return (
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(5,150,105,0.32)]`}>
+        <defs>
+          <linearGradient id="eduShield3d" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#6EE7B7" />
+            <stop offset="60%" stopColor="#10B981" />
+            <stop offset="100%" stopColor="#047857" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M18 5 L28 9.2 V17.5 C28 24.4 23.6 29.4 18 31.5 C12.4 29.4 8 24.4 8 17.5 V9.2 L18 5 Z"
+          fill="url(#eduShield3d)"
+        />
+        <path
+          d="M13.5 18.2 L16.8 21.5 L23 14.8"
+          fill="none"
+          stroke="#ECFDF5"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (kind === 'pill') {
+    return (
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(2,132,199,0.32)]`}>
+        <defs>
+          <linearGradient id="eduPillTop" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#7DD3FC" />
+            <stop offset="100%" stopColor="#0284C7" />
+          </linearGradient>
+          <linearGradient id="eduPillBot" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#E0F2FE" />
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-38 18 18)">
+          <rect x="6" y="12" width="12" height="12" rx="6" fill="url(#eduPillTop)" />
+          <rect
+            x="18"
+            y="12"
+            width="12"
+            height="12"
+            rx="6"
+            fill="url(#eduPillBot)"
+            stroke="#7DD3FC"
+            strokeWidth="1"
+          />
+          <path d="M10.5 15.2 h4" stroke="#E0F2FE" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(219,39,119,0.32)]`}>
+      <defs>
+        <linearGradient id="eduFlower3d" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FBCFE8" />
+          <stop offset="60%" stopColor="#EC4899" />
+          <stop offset="100%" stopColor="#9D174D" />
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="10.5" r="5.5" fill="url(#eduFlower3d)" />
+      <circle cx="25.2" cy="15.8" r="5.5" fill="url(#eduFlower3d)" />
+      <circle cx="22.4" cy="24.5" r="5.5" fill="url(#eduFlower3d)" />
+      <circle cx="13.6" cy="24.5" r="5.5" fill="url(#eduFlower3d)" />
+      <circle cx="10.8" cy="15.8" r="5.5" fill="url(#eduFlower3d)" />
+      <circle cx="18" cy="18" r="4.6" fill="#FDE047" />
+    </svg>
+  );
+}
+
+export default function EducationPage() {
+  const [selectedCategory, setSelectedCategory] = useState<Category>('Semua');
+  const [activeArticle, setActiveArticle] = useState<EducationArticle | null>(null);
+
+  const filteredArticles = useMemo(() => {
+    if (selectedCategory === 'Semua') return ARTICLES;
+    return ARTICLES.filter((item) => item.category === selectedCategory);
+  }, [selectedCategory]);
+
+  return (
+    <div style={CUTE_FONT_STYLE} className="min-h-[calc(100dvh-74px)] px-4 pt-3.5 pb-24 space-y-3.5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            aria-label="Kembali ke Beranda"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E67AA6] bg-white/90 text-[#8A2650] shadow-2xs transition hover:bg-[#FFF0F6] active:scale-[0.97]"
+          >
+            <ArrowLeft size={17} strokeWidth={2.5} />
+          </Link>
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-b from-[#DBEAFE] to-[#BFDBFE] ring-1 ring-blue-200/90 shadow-2xs">
+            <EduIcon3D kind="book" sizeClass="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-base font-bold leading-tight text-[#5C1D35]">Edukasi Kesehatan</h1>
+            <p className="text-[11px] font-medium text-[#8A2650]">Panduan 3D singkat & mudah</p>
+          </div>
+        </div>
+        <CatFace3D idSuffix="header" className="h-7 w-11" />
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {categories.map((cat) => (
+      {/* Filter Kategori 3D */}
+      <div className="flex flex-wrap gap-2">
+        {CATEGORIES.map((category) => {
+          const isActive = selectedCategory === category;
+          return (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setSelectedCategory(category)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-[0.97] ${
+                isActive
+                  ? 'bg-gradient-to-b from-[#E86D9E] to-[#C9487C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_10px_-3px_rgba(156,42,92,0.45)]'
+                  : 'border border-[#E67AA6] bg-gradient-to-b from-[#FFF8FB] to-[#FFE6F0] text-[#7C2C48] shadow-2xs hover:bg-[#FFE4EF]'
+              }`}
+            >
+              {category}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Grid 2 Kolom Full 3D (tanpa bingkai pink luar) */}
+      <div className="grid grid-cols-2 gap-3">
+        {filteredArticles.map((item) => (
           <button
-            key={cat}
+            key={item.id}
             type="button"
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition ${
-              selectedCategory === cat
-                ? 'bg-[#B85D7A] text-white shadow-sm'
-                : 'bg-white text-slate-600 border border-gray-100'
-            }`}
+            onClick={() => setActiveArticle(item)}
+            className="group flex flex-col justify-between rounded-2xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF8FB] via-white to-[#FFE4EF] p-3.5 text-left shadow-[0_6px_14px_-8px_rgba(156,42,92,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] transition hover:-translate-y-0.5 hover:border-[#C9487C] active:scale-[0.98]"
           >
-            {cat}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_4px_8px_-4px_rgba(15,23,42,0.2)] transition-transform duration-200 group-hover:scale-105 ${item.badgeClass}`}
+                >
+                  <EduIcon3D kind={item.icon} sizeClass="h-7 w-7" />
+                </div>
+                <span className="rounded-full bg-[#F9C6DC]/80 px-2 py-0.5 text-[10px] font-bold text-[#8A2650]">
+                  {item.category}
+                </span>
+              </div>
+
+              <div>
+                <h2 className="text-xs font-bold leading-snug text-[#4A152A]">{item.title}</h2>
+                <p className="mt-1 line-clamp-3 text-[11px] font-medium leading-relaxed text-[#7C2C48]/85">
+                  {item.summary}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-[#F4C2D7]/70 pt-2 text-[11px] font-bold text-[#B83B6D]">
+              <span>Baca</span>
+              <ChevronRight size={14} strokeWidth={2.6} className="transition-transform group-hover:translate-x-0.5" />
+            </div>
           </button>
         ))}
       </div>
 
-      {/* Status Loading */}
-      {loading && (
-        <p className="text-xs text-gray-400">Memuat materi edukasi...</p>
-      )}
-
-      {/* Article List */}
-      <div className="space-y-3">
-        {filtered.length === 0 ? (
-          <div className="bg-white/95 rounded-2xl p-5 text-center text-xs text-gray-500 border border-pink-50">
-            Belum ada materi untuk kategori {selectedCategory}.
-          </div>
-        ) : (
-          filtered.map((item) => {
-            const { Icon, bg } = getArticleStyle(item.icon_type, item.category);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveArticle(item)}
-                className="w-full text-left bg-white/95 rounded-2xl p-4 shadow-sm border border-pink-50 flex items-center justify-between gap-3 hover:border-pink-200 active:scale-[0.99] transition"
-              >
-                <div
-                  className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${bg}`}
-                >
-                  <Icon size={28} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pink-50 text-[#9C4260] mb-1">
-                    {item.category}
-                  </span>
-                  <h2 className="text-sm font-bold text-slate-800 truncate">
-                    {item.title}
-                  </h2>
-                  <p className="text-xs text-gray-500 mt-0.5 leading-snug">
-                    {item.subtitle}
-                  </p>
-                </div>
-                <ChevronRight size={18} className="text-gray-400 shrink-0" />
-              </button>
-            );
-          })
-        )}
-      </div>
-
-      {/* Video Patofisiologi ISK (Putar Langsung di Aplikasi) */}
-      <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-pink-50 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <PlayCircle size={18} className="text-[#B85D7A] shrink-0" />
-          <h2 className="text-sm font-bold text-slate-800">
-            Video Patofisiologi ISK
-          </h2>
-        </div>
-        <div className="aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
-          <iframe
-            src={ISK_PATHOPHYSIOLOGY_VIDEO.embedUrl}
-            title={ISK_PATHOPHYSIOLOGY_VIDEO.title}
-            className="h-full w-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-          />
-        </div>
-        <p className="text-xs font-semibold text-slate-700 leading-snug">
-          {ISK_PATHOPHYSIOLOGY_VIDEO.title}
-        </p>
-        <p className="text-[11px] text-gray-500">
-          Channel: {ISK_PATHOPHYSIOLOGY_VIDEO.channel}
-        </p>
-        <ul className="space-y-1 text-[11px] text-gray-600 list-disc pl-4">
-          {ISK_PATHOPHYSIOLOGY_VIDEO.highlights.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
-        <a
-          href={ISK_PATHOPHYSIOLOGY_VIDEO.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-pink-50 px-3 py-1.5 text-[11px] font-semibold text-[#9C4260] hover:bg-pink-100 transition"
+      {/* Modal Detail Artikel */}
+      {activeArticle && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#3B0D20]/45 p-4 backdrop-blur-[2px] sm:items-center"
+          onClick={() => setActiveArticle(null)}
         >
-          <span>Buka di YouTube</span>
-          <ExternalLink size={13} />
-        </a>
-      </div>
+          <div
+            className="w-full max-w-md rounded-3xl border-2 border-[#E67AA6] bg-gradient-to-b from-[#FFF9FB] to-[#FFE8F1] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm ${activeArticle.badgeClass}`}
+                >
+                  <EduIcon3D kind={activeArticle.icon} sizeClass="h-8 w-8" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F9C6DC] px-2.5 py-0.5 text-[10px] font-bold text-[#7C2C48]">
+                    <Sparkles size={11} />
+                    {activeArticle.category}
+                  </span>
+                  <h3 className="mt-1 text-base font-bold text-[#4A152A]">{activeArticle.title}</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveArticle(null)}
+                aria-label="Tutup artikel"
+                className="rounded-xl border border-[#E67AA6] bg-white p-1.5 text-[#7C2C48] transition hover:bg-[#FFE4EF]"
+              >
+                <X size={16} />
+              </button>
+            </div>
 
-      {/* Acuan Terapi Farmakologi (Obat) */}
-      <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-pink-50 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <Stethoscope size={18} className="text-blue-600 shrink-0" />
-          <h2 className="text-sm font-bold text-slate-800">
-            Acuan Terapi Farmakologi (Obat)
-          </h2>
-        </div>
-        <p className="rounded-xl bg-amber-50 p-2.5 text-[11px] text-amber-900 leading-relaxed">
-          {PHARMACOLOGY_REFERENCE.disclaimer}
-        </p>
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-700">
-            Contoh Golongan / Obat Antibiotik Acuan:
-          </p>
-          <ul className="space-y-1 text-xs text-gray-600 list-disc pl-4">
-            {PHARMACOLOGY_REFERENCE.antibiotics.map((drug) => (
-              <li key={drug}>{drug}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-700">
-            Terapi Simtomatik / Pereda Nyeri:
-          </p>
-          <p className="text-xs text-gray-600 leading-relaxed">
-            {PHARMACOLOGY_REFERENCE.symptomatic}
-          </p>
-        </div>
-        <p className="border-t border-gray-100 pt-2 text-[11px] text-gray-500">
-          <span className="font-semibold text-slate-700">Referensi:</span>{' '}
-          {PHARMACOLOGY_REFERENCE.reference}
-        </p>
-      </div>
+            <p className="mt-3 text-xs font-medium leading-relaxed text-[#7C2C48]">
+              {activeArticle.summary}
+            </p>
 
-      {/* Terapi Non-Farmakologi */}
-      <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-pink-50 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <Sparkles size={18} className="text-teal-600 shrink-0" />
-          <h2 className="text-sm font-bold text-slate-800">
-            Terapi Non-Farmakologi
-          </h2>
+            <ul className="mt-3 space-y-2">
+              {activeArticle.points.map((point, idx) => (
+                <li
+                  key={idx}
+                  className="rounded-2xl border border-[#F2BED4] bg-white/90 px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#4A152A]"
+                >
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <ul className="space-y-1.5 text-xs text-gray-600 list-disc pl-4 leading-relaxed">
-          {NON_PHARMACOLOGY_REFERENCE.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ul>
-        <p className="border-t border-gray-100 pt-2 text-[11px] text-gray-500">
-          <span className="font-semibold text-slate-700">Referensi:</span>{' '}
-          {NON_PHARMACOLOGY_REFERENCE.reference}
-        </p>
-      </div>
-
-      {/* Modal Isi Artikel dengan Ilustrasi & Penjelasan Terstruktur */}
-      <EducationReaderModal
-        article={activeArticle}
-        onClose={() => setActiveArticle(null)}
-      />
+      )}
     </div>
   );
 }
