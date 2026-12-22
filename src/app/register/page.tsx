@@ -114,9 +114,11 @@ export default function RegisterPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const trimmedName = fullName.trim();
-    const normalizedEmail = email.trim().toLowerCase();
-    const parsedWater = Number(waterTarget);
+    const formData = new FormData(e.currentTarget);
+    const trimmedName = String(formData.get('full_name') ?? fullName).trim();
+    const normalizedEmail = String(formData.get('email') ?? email).trim().toLowerCase();
+    const rawPassword = String(formData.get('password') ?? password);
+    const parsedWater = Number(formData.get('daily_water_target_ml') ?? waterTarget);
 
     if (trimmedName.length < 2) {
       setErrorMsg('Nama lengkap minimal 2 karakter.');
@@ -129,7 +131,7 @@ export default function RegisterPage() {
       return;
     }
 
-    const passErr = validatePasswordStrict(password);
+    const passErr = validatePasswordStrict(rawPassword);
     if (passErr) {
       setErrorMsg(passErr);
       return;
@@ -148,10 +150,10 @@ export default function RegisterPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          full_name: trimmedName,
+          name: trimmedName,
           email: normalizedEmail,
-          password,
-          daily_water_target_ml: Math.round(parsedWater),
+          password: rawPassword,
+          daily_water_target: Math.round(parsedWater),
         }),
       });
 
@@ -164,11 +166,9 @@ export default function RegisterPage() {
         return;
       }
 
-      setSuccessMsg(
-        data?.message || 'Akun berhasil dibuat! Mengarahkan ke halaman masuk...'
-      );
+      setSuccessMsg(data?.message || 'Akun berhasil dibuat! Mengarahkan ke beranda...');
       window.setTimeout(() => {
-        router.replace('/login');
+        router.replace('/');
         router.refresh();
       }, 900);
     } catch {
@@ -183,7 +183,6 @@ export default function RegisterPage() {
       style={CUTE_FONT_STYLE}
       className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#FCE4EE] via-[#F9EEF6] to-[#EDE7FA] px-4 py-8"
     >
-      {/* Ornamen 3D lembut di latar */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-12 -right-10 h-40 w-40 rounded-full bg-gradient-to-br from-[#FFD3E6] to-[#E697B9] opacity-75 shadow-[inset_-10px_-10px_24px_rgba(163,56,102,0.28)]"
@@ -198,7 +197,6 @@ export default function RegisterPage() {
       />
 
       <main className="relative z-10 w-full max-w-[420px] space-y-5">
-        {/* Header 3D */}
         <div className="space-y-2.5 text-center">
           <BrandBadge3D />
           <div className="pt-1">
@@ -214,18 +212,13 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        {/* Kartu Form 3D */}
         <form
           onSubmit={handleSubmit}
           noValidate
           className="space-y-3.5 rounded-[30px] border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFEAF3] p-5 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_7px_0_#D978A2,0_18px_32px_rgba(138,38,80,0.14)]"
         >
-          {/* Nama Lengkap */}
           <div className="space-y-1.5">
-            <label
-              htmlFor="register-name"
-              className="block pl-1 text-xs font-bold text-[#5C1D35]"
-            >
+            <label htmlFor="register-name" className="block pl-1 text-xs font-bold text-[#5C1D35]">
               Nama Lengkap
             </label>
             <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
@@ -244,12 +237,8 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Email */}
           <div className="space-y-1.5">
-            <label
-              htmlFor="register-email"
-              className="block pl-1 text-xs font-bold text-[#5C1D35]"
-            >
+            <label htmlFor="register-email" className="block pl-1 text-xs font-bold text-[#5C1D35]">
               Email Aktif
             </label>
             <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
@@ -268,12 +257,8 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Password */}
           <div className="space-y-1.5">
-            <label
-              htmlFor="register-password"
-              className="block pl-1 text-xs font-bold text-[#5C1D35]"
-            >
+            <label htmlFor="register-password" className="block pl-1 text-xs font-bold text-[#5C1D35]">
               Password
             </label>
             <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
@@ -300,13 +285,9 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Target Minum Harian */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1">
-              <label
-                htmlFor="register-water"
-                className="text-xs font-bold text-[#5C1D35]"
-              >
+              <label htmlFor="register-water" className="text-xs font-bold text-[#5C1D35]">
                 Target Minum Harian (ml)
               </label>
               <div className="flex items-center gap-1">
@@ -345,7 +326,6 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Notifikasi Error / Sukses */}
           {errorMsg && (
             <div
               role="alert"
@@ -366,7 +346,6 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* Tombol Daftar 3D */}
           <button
             type="submit"
             disabled={submitting}
@@ -377,7 +356,6 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        {/* Footer Masuk */}
         <p className="text-center text-xs font-semibold text-[#6E2240]">
           Sudah punya akun Vylora Care?{' '}
           <Link
