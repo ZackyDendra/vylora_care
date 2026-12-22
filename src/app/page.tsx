@@ -68,6 +68,21 @@ async function persistSummaryToApi(nextSummary: DashboardSummary) {
   }
 }
 
+function CatEars({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 16"
+      aria-hidden="true"
+      className={`pointer-events-none h-3.5 w-11 ${className}`}
+    >
+      <path
+        d="M6 15 L14 2 L24 15 Z M40 15 L50 2 L58 15 Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 export default function HomePage() {
   const [userName, setUserName] = useState<string>('Teman');
   const [summary, setSummary] = useState<DashboardSummary>(DEFAULT_SUMMARY);
@@ -208,42 +223,36 @@ export default function HomePage() {
       href: '/water',
       icon: GlassWater,
       badge: 'bg-sky-100 text-sky-800 ring-1 ring-sky-300/80',
-      border: 'border-sky-100 hover:border-sky-300',
     },
     {
       title: 'Catatan Urine',
       href: '/urinary',
       icon: Droplet,
       badge: 'bg-violet-100 text-violet-800 ring-1 ring-violet-300/80',
-      border: 'border-violet-100 hover:border-violet-300',
     },
     {
       title: 'Pengingat Obat',
       href: '/medication',
       icon: Pill,
       badge: 'bg-rose-100 text-rose-800 ring-1 ring-rose-300/80',
-      border: 'border-rose-100 hover:border-rose-300',
     },
     {
       title: 'Kesehatan Wanita',
       href: '/womens-health',
       icon: Flower2,
       badge: 'bg-pink-100 text-pink-800 ring-1 ring-pink-300/80',
-      border: 'border-pink-100 hover:border-pink-300',
     },
     {
       title: 'Edukasi',
       href: '/education',
       icon: BookOpen,
       badge: 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-300/80',
-      border: 'border-indigo-100 hover:border-indigo-300',
     },
     {
       title: 'Riwayat',
       href: '/history',
       icon: History,
       badge: 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300/80',
-      border: 'border-emerald-100 hover:border-emerald-300',
     },
   ];
 
@@ -448,24 +457,25 @@ export default function HomePage() {
 
       {/* Menu Utama */}
       <div>
-        <div className="flex items-center justify-between mb-2.5">
-          <h3 className="text-sm font-bold text-slate-900">Menu Utama</h3>
-          <span className="text-[11px] font-medium text-slate-500">Akses cepat</span>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold text-[#7C2C48]">Menu Utama</h3>
+          <span className="text-[11px] font-semibold text-[#B85D7A]">Akses cepat 🐾</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3.5 pt-5 px-3 pb-3.5 rounded-3xl bg-gradient-to-b from-[#F9C7DC] to-[#F2B2CE] border-2 border-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
           {coreMenus.map((menu) => {
             const Icon = menu.icon;
             return (
               <Link
                 key={menu.title}
                 href={menu.href}
-                className={`bg-white p-3.5 rounded-2xl shadow-sm border ${menu.border} flex items-center gap-3 active:scale-[0.98] transition`}
+                className="group relative bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] p-3.5 rounded-2xl border-2 border-[#E67AA6] shadow-[0_4px_12px_-4px_rgba(156,42,92,0.35)] hover:border-[#C9487C] hover:-translate-y-0.5 active:scale-[0.98] flex items-center gap-3 transition"
               >
+                <CatEars className="absolute -top-3 left-3 text-[#E67AA6] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:text-[#C9487C]" />
                 <div className={`w-11 h-11 shrink-0 rounded-xl flex items-center justify-center ${menu.badge}`}>
                   <Icon size={22} strokeWidth={2.5} />
                 </div>
-                <span className="text-xs font-semibold text-slate-900 leading-snug">
+                <span className="text-xs font-bold text-[#5C1D35] leading-snug">
                   {menu.title}
                 </span>
               </Link>
@@ -474,18 +484,19 @@ export default function HomePage() {
 
           <Link
             href="/profile"
-            className="col-span-2 bg-white px-4 py-3 rounded-2xl shadow-sm border border-purple-100 hover:border-purple-300 flex items-center justify-between active:scale-[0.98] transition"
+            className="group relative col-span-2 bg-gradient-to-r from-[#FFE3EE] via-[#FFF7FA] to-[#FAD0E2] px-4 py-3.5 rounded-2xl border-2 border-[#D95B8E] shadow-[0_4px_12px_-4px_rgba(156,42,92,0.35)] hover:border-[#B83B6D] active:scale-[0.98] flex items-center justify-between transition"
           >
+            <CatEars className="absolute -top-3 right-5 text-[#D95B8E] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:text-[#B83B6D]" />
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center bg-purple-100 text-purple-800 ring-1 ring-purple-300/80">
+              <div className="w-11 h-11 shrink-0 rounded-xl flex items-center justify-center bg-[#F9C6DC] text-[#8A2650] ring-1 ring-[#E06D9B]/70">
                 <User size={22} strokeWidth={2.5} />
               </div>
               <div className="text-left">
-                <p className="text-xs font-semibold text-slate-900">Profil & Akun</p>
-                <p className="text-[11px] text-slate-500">Target harian & informasi pengguna</p>
+                <p className="text-xs font-bold text-[#5C1D35]">Profil & Akun</p>
+                <p className="text-[11px] text-[#9C4260]">Target harian & informasi pengguna</p>
               </div>
             </div>
-            <ChevronRight size={18} strokeWidth={2.4} className="text-purple-700 shrink-0" />
+            <ChevronRight size={18} strokeWidth={2.5} className="text-[#B83B6D] shrink-0" />
           </Link>
         </div>
       </div>
