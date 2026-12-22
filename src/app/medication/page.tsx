@@ -1,33 +1,23 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, Bell, Info, Bookmark, Clock, Plus, X } from 'lucide-react';
+import { recordActivity } from '@/lib/activityLog';
 import {
-  ArrowLeft,
-  Plus,
-  X,
-  RotateCcw,
-  Trash2,
-  CheckCircle2,
-  Clock,
-  Calendar,
-  Sparkles,
-} from 'lucide-react';
+  getAlarmDeviceId,
+  setActiveAlarmDeviceId,
+  unlockAlarmAudio,
+} from '@/lib/alarmSound';
 
-type FrequencyKey = '1x' | '2x' | '3x' | '4x';
-type RepeatPattern = 'daily' | 'alternate';
-
-interface MedicationReminderItem {
+interface MedicationRow {
   id: string;
-  name: string;
+  medicine_name: string;
   dosage: string;
-  frequency: FrequencyKey;
-  firstTime: string;
-  repeatPattern: RepeatPattern;
-  times: string[];
-  endDate: string;
-  takenToday: number;
-  createdAt: string;
+  frequency: string;
+  reminder_time?: string | null;
+  repeat_interval?: string | null;
+  is_taken_today?: boolean | null;
 }
 
 const CUTE_FONT_STYLE = {
@@ -35,39 +25,49 @@ const CUTE_FONT_STYLE = {
     'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
 } as const;
 
-const STORAGE_KEY = 'vylora_medication_reminders_v1';
+const SEP = ' \u00B7 ';
 
-const FREQUENCY_CONFIG: Record<
-  FrequencyKey,
-  { label: string; count: number; intervalHours: number }
-> = {
-  '1x': { label: '1x sehari (Setiap 24 jam)', count: 1, intervalHours: 24 },
-  '2x': { label: '2x sehari (Setiap 12 jam)', count: 2, intervalHours: 12 },
-  '3x': { label: '3x sehari (Setiap 8 jam)', count: 3, intervalHours: 8 },
-  '4x': { label: '4x sehari (Setiap 6 jam)', count: 4, intervalHours: 6 },
-};
-
-function generateSchedule(firstTime: string, frequency: FrequencyKey): string[] {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(firstTime.trim());
-  const baseHour = match ? Math.min(23, Math.max(0, Number(match[1]))) : 8;
-  const minute = match ? Math.min(59, Math.max(0, Number(match[2]))) : 0;
-  const { count, intervalHours } = FREQUENCY_CONFIG[frequency];
-
-  const list: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const hour = (baseHour + i * intervalHours) % 24;
-    list.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+function normalizeHHMM(raw: string): string | null {
+  const cleaned = raw.trim().replace('.', ':');
+  const match = cleaned.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null;
   }
-  return list;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-function getDefaultEndDate(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 5);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+function getIntervalHours(frequency: string): { count: number; stepHours: number } {
+  if (frequency.includes('3x') || frequency.includes('8 jam')) {
+    return { count: 3, stepHours: 8 };
+  }
+  if (frequency.includes('2x') || frequency.includes('12 jam')) {
+    return { count: 2, stepHours: 12 };
+  }
+  return { count: 1, stepHours: 24 };
+}
+
+function generateScheduleTimes(startTime: string, frequency: string): string[] {
+  const base = normalizeHHMM(startTime);
+  if (!base) return ['08:00'];
+
+  const [hStr, mStr] = base.split(':');
+  const startMinutes = Number(hStr) * 60 + Number(mStr);
+  const { count, stepHours } = getIntervalHours(frequency);
+
+  const times: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const totalMins = (startMinutes + i * stepHours * 60) % 1440;
+    const hh = String(Math.floor(totalMins / 60)).padStart(2, '0');
+    const mm = String(totalMins % 60).padStart(2, '0');
+    const formatted = `${hh}:${mm}`;
+    if (!times.includes(formatted)) {
+      times.push(formatted);
+    }
+  }
+  return times.length > 0 ? times : [base];
 }
 
 function CatFace3D({
@@ -141,7 +141,7 @@ function CatFace3D({
   );
 }
 
-function PillIcon3D({ sizeClass = 'h-7 w-7' }: { sizeClass?: string }) {
+function PillIcon3D({ sizeClass = 'h-6 w-6' }: { sizeClass?: string }) {
   return (
     <svg
       viewBox="0 0 36 36"
@@ -149,228 +149,194 @@ function PillIcon3D({ sizeClass = 'h-7 w-7' }: { sizeClass?: string }) {
       className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(219,39,119,0.35)]`}
     >
       <defs>
-        <linearGradient id="medPillPink3d" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id="med3dTop" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#F9A8D4" />
           <stop offset="55%" stopColor="#EC4899" />
           <stop offset="100%" stopColor="#9D174D" />
         </linearGradient>
-        <linearGradient id="medPillWhite3d" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id="med3dBot" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#FFFFFF" />
           <stop offset="100%" stopColor="#FCE7F3" />
         </linearGradient>
       </defs>
       <g transform="rotate(-38 18 18)">
-        <rect x="5.5" y="11.5" width="12.5" height="13" rx="6.5" fill="url(#medPillPink3d)" />
+        <rect x="5.5" y="11.5" width="12.5" height="13" rx="6.5" fill="url(#med3dTop)" />
         <rect
           x="18"
           y="11.5"
           width="12.5"
           height="13"
           rx="6.5"
-          fill="url(#medPillWhite3d)"
+          fill="url(#med3dBot)"
           stroke="#F472B6"
           strokeWidth="1"
         />
-        <path d="M10.2 15 h4.2" stroke="#FFE4E6" strokeWidth="1.8" strokeLinecap="round" />
       </g>
     </svg>
   );
 }
 
-function BellIcon3D({ sizeClass = 'h-6 w-6' }: { sizeClass?: string }) {
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      aria-hidden="true"
-      className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(156,42,92,0.3)]`}
-    >
-      <defs>
-        <linearGradient id="medBell3d" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FBCFE8" />
-          <stop offset="60%" stopColor="#E86D9E" />
-          <stop offset="100%" stopColor="#9D174D" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M18 6.5 C13.2 6.5 10 10.2 10 15.2 V21.5 L7.5 24.5 V26 H28.5 V24.5 L26 21.5 V15.2 C26 10.2 22.8 6.5 18 6.5 Z"
-        fill="url(#medBell3d)"
-      />
-      <circle cx="18" cy="29" r="2.6" fill="#BE185D" />
-    </svg>
+export default function MedicationsPage() {
+  const [form, setForm] = useState({
+    medicine_name: '',
+    dosage: '',
+    frequency: '3x sehari (Setiap 8 jam)',
+    reminder_time: '08:00',
+    repeat_interval: 'Setiap hari',
+    end_date: '2026-12-05',
+  });
+  const [customSlots, setCustomSlots] = useState<string[]>(() =>
+    generateScheduleTimes('08:00', '3x sehari (Setiap 8 jam)')
   );
-}
-
-export default function MedicationPage() {
-  const [name, setName] = useState('');
-  const [dosage, setDosage] = useState('');
-  const [frequency, setFrequency] = useState<FrequencyKey>('3x');
-  const [firstTime, setFirstTime] = useState('08:00');
-  const [repeatPattern, setRepeatPattern] = useState<RepeatPattern>('daily');
-  const [scheduleTimes, setScheduleTimes] = useState<string[]>(() =>
-    generateSchedule('08:00', '3x')
-  );
-  const [endDate, setEndDate] = useState<string>(() => getDefaultEndDate());
-
-  const [reminders, setReminders] = useState<MedicationReminderItem[]>([]);
+  const [newSlotTime, setNewSlotTime] = useState('20:00');
+  const [medications, setMedications] = useState<MedicationRow[]>([]);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2600);
+  const loadMedications = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/medications?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.medications)) {
+        setMedications(json.medications);
+      }
+    } catch {
+      // Abaikan error jaringan sementara
+    }
   }, []);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setReminders(parsed);
-        }
-      }
-    } catch {
-      // Abaikan error storage
-    }
+    loadMedications();
+  }, [loadMedications]);
 
-    fetch('/api/medications', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        const list = Array.isArray(data)
-          ? data
-          : Array.isArray(data?.items)
-            ? data.items
-            : Array.isArray(data?.data)
-              ? data.data
-              : null;
-        if (list && list.length > 0) {
-          setReminders((prev) => (prev.length > 0 ? prev : list));
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const handleFrequencyChange = (nextFrequency: string) => {
+    setForm((prev) => ({ ...prev, frequency: nextFrequency }));
+    setCustomSlots(generateScheduleTimes(form.reminder_time, nextFrequency));
+  };
 
-  const persistReminders = (next: MedicationReminderItem[]) => {
-    setReminders(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Abaikan error storage
+  const handleStartTimeChange = (nextStartTime: string) => {
+    setForm((prev) => ({ ...prev, reminder_time: nextStartTime }));
+    if (normalizeHHMM(nextStartTime)) {
+      setCustomSlots(generateScheduleTimes(nextStartTime, form.frequency));
     }
   };
 
-  const handleFrequencyChange = (nextFreq: FrequencyKey) => {
-    setFrequency(nextFreq);
-    setScheduleTimes(generateSchedule(firstTime, nextFreq));
-  };
-
-  const handleFirstTimeChange = (nextTime: string) => {
-    setFirstTime(nextTime);
-    setScheduleTimes((prev) => {
-      if (prev.length === 0) return generateSchedule(nextTime, frequency);
-      const updated = [...prev];
-      updated[0] = nextTime;
-      return updated;
-    });
-  };
-
-  const handleResetSchedule = () => {
-    setScheduleTimes(generateSchedule(firstTime, frequency));
-    showToast('Jadwal direset otomatis.');
-  };
-
-  const handleUpdateSlotTime = (index: number, value: string) => {
-    setScheduleTimes((prev) => prev.map((t, idx) => (idx === index ? value : t)));
+  const handleSlotChange = (index: number, nextValue: string) => {
+    const normalized = normalizeHHMM(nextValue) || nextValue;
+    setCustomSlots((prev) => prev.map((slot, idx) => (idx === index ? normalized : slot)));
   };
 
   const handleRemoveSlot = (index: number) => {
-    setScheduleTimes((prev) => prev.filter((_, idx) => idx !== index));
+    setCustomSlots((prev) => (prev.length <= 1 ? prev : prev.filter((_, idx) => idx !== index)));
   };
 
   const handleAddSlot = () => {
-    const last = scheduleTimes[scheduleTimes.length - 1] ?? '20:00';
-    const hour = Number.parseInt(last.split(':')[0] ?? '20', 10) || 20;
-    const nextHour = (hour + 2) % 24;
-    const nextSlot = `${String(nextHour).padStart(2, '0')}:00`;
-    setScheduleTimes((prev) => [...prev, nextSlot]);
+    const normalized = normalizeHHMM(newSlotTime);
+    if (!normalized) return;
+    setCustomSlots((prev) => (prev.includes(normalized) ? prev : [...prev, normalized]));
   };
 
-  const handleSaveReminder = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      showToast('Isi nama obat terlebih dahulu.');
+    setFeedback(null);
+
+    const trimmedName = form.medicine_name.trim();
+    const trimmedDosage = form.dosage.trim();
+
+    if (!trimmedName || !trimmedDosage) {
+      setFeedback({ type: 'error', text: 'Harap isi nama obat dan dosis.' });
       return;
     }
 
-    const cleanTimes =
-      scheduleTimes.length > 0
-        ? Array.from(new Set(scheduleTimes.filter(Boolean))).sort()
-        : [firstTime];
+    unlockAlarmAudio().catch(() => {});
 
-    const newItem: MedicationReminderItem = {
-      id: `med-${Date.now()}`,
-      name: name.trim(),
-      dosage: dosage.trim() || 'Sesuai anjuran',
-      frequency,
-      firstTime,
-      repeatPattern,
-      times: cleanTimes,
-      endDate,
-      takenToday: 0,
-      createdAt: new Date().toISOString(),
-    };
+    const cleanedSlots = Array.from(
+      new Set(
+        customSlots
+          .map((s) => normalizeHHMM(s) || s.trim())
+          .filter(Boolean)
+      )
+    );
+    const fallbackStart = normalizeHHMM(form.reminder_time) || form.reminder_time || '08:00';
+    const finalSlots = cleanedSlots.length > 0 ? cleanedSlots : [fallbackStart];
+    const slotsText = finalSlots.join(', ');
 
     setSaving(true);
     try {
-      await fetch('/api/medications', {
+      const res = await fetch('/api/medications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newItem),
-      }).catch(() => {});
+        body: JSON.stringify({
+          medicine_name: trimmedName,
+          dosage: trimmedDosage,
+          frequency: form.frequency,
+          reminder_time: slotsText,
+          repeat_interval: form.repeat_interval,
+          end_date: form.end_date,
+        }),
+      });
 
-      const nextList = [newItem, ...reminders];
-      persistReminders(nextList);
-      setName('');
-      setDosage('');
-      showToast('Pengingat obat tersimpan!');
+      const rawText = await res.text();
+      let data: { id?: string; error?: string; message?: string; details?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        setFeedback({
+          type: 'error',
+          text: `Respons tidak valid (HTTP ${res.status}): ${rawText.slice(0, 140)}`,
+        });
+        return;
+      }
+
+      if (!res.ok) {
+        const baseErr = data.error || data.message || `Gagal menyimpan pengingat (HTTP ${res.status}).`;
+        const detailErr = data.details ? ` \u2014 ${data.details}` : '';
+        setFeedback({
+          type: 'error',
+          text: `${baseErr}${detailErr}`,
+        });
+        return;
+      }
+
+      const myDeviceId = getAlarmDeviceId();
+      setActiveAlarmDeviceId(myDeviceId);
+      if (data.id && typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(`vylora_med_owner_${data.id}`, myDeviceId);
+        } catch {}
+      }
+
+      recordActivity({
+        type: 'setup_medication',
+        title: `Jadwal obat: ${trimmedName} (${trimmedDosage})`,
+        detail: `${form.frequency}${SEP}Jam ${slotsText}`,
+      });
+
+      setFeedback({
+        type: 'success',
+        text: `Pengingat obat tersimpan dengan jadwal: ${slotsText}.`,
+      });
+      setForm((prev) => ({
+        ...prev,
+        medicine_name: '',
+        dosage: '',
+      }));
+      await loadMedications();
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      setFeedback({ type: 'error', text: `Kesalahan jaringan: ${detail}` });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleTakeDose = (id: string) => {
-    const nextList = reminders.map((item) => {
-      if (item.id !== id) return item;
-      const maxDose = Math.max(1, item.times.length);
-      const nextTaken = item.takenToday >= maxDose ? 0 : item.takenToday + 1;
-      return { ...item, takenToday: nextTaken };
-    });
-    persistReminders(nextList);
-  };
-
-  const handleDeleteReminder = async (id: string) => {
-    await fetch(`/api/medications/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(
-      () => {}
-    );
-    persistReminders(reminders.filter((item) => item.id !== id));
-    showToast('Pengingat dihapus.');
-  };
-
-  const totalSlots = useMemo(
-    () => reminders.reduce((acc, item) => acc + Math.max(1, item.times.length), 0),
-    [reminders]
-  );
-
   return (
-    <div style={CUTE_FONT_STYLE} className="min-h-[calc(100dvh-74px)] space-y-3.5 px-4 pt-3.5 pb-24">
-      {/* Header 3D */}
+    <form style={CUTE_FONT_STYLE} onSubmit={handleSubmit} className="space-y-4 p-5 pb-24">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <Link
             href="/"
-            aria-label="Kembali ke Beranda"
             className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFE6F0] text-[#8A2650] shadow-[0_3px_0_#E67AA6] transition active:translate-y-0.5"
           >
             <ArrowLeft size={18} strokeWidth={2.5} />
@@ -380,229 +346,209 @@ export default function MedicationPage() {
           </div>
           <div>
             <h1 className="text-base font-bold leading-tight text-[#5C1D35]">Pengingat Obat</h1>
-            <p className="text-[11px] font-medium text-[#8A2650]">Jadwal 3D rapi & fleksibel</p>
+            <p className="text-[11px] font-medium text-[#8A2650]">Jadwal 3D & alarm terhubung</p>
           </div>
         </div>
         <CatFace3D idSuffix="header" className="h-7 w-11" />
       </div>
 
-      {/* Info Banner 3D */}
-      <div className="flex items-center gap-3 rounded-2xl border border-[#E67AA6] bg-gradient-to-r from-[#FFF4F8] via-[#FFE6F0] to-[#F9C6DC]/75 px-3.5 py-2.5 shadow-[0_4px_0_#F0B7CF]">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/90 ring-1 ring-[#E67AA6]/60">
-          <BellIcon3D />
-        </div>
-        <p className="text-xs font-medium leading-snug text-[#6E1F3E]">
-          Atur jadwal obat sesuai resep dokter; jadwal awal dihitung otomatis dan tetap bisa kamu
-          sesuaikan.
+      <div className="flex items-center gap-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-r from-[#FFF4F8] via-[#FFE6F0] to-[#F9C6DC]/75 p-3 text-xs text-[#6E1F3E] shadow-[0_4px_0_#F0B7CF]">
+        <Bell size={18} className="shrink-0 text-[#C9487C]" />
+        <p className="font-medium">
+          Atur jadwal obat sesuai resep dokter; jadwal awal dihitung otomatis dan tetap bisa kamu sesuaikan.
         </p>
       </div>
 
-      {toast && (
-        <div className="flex items-center gap-2 rounded-2xl border border-[#E67AA6] bg-gradient-to-r from-[#FFF8FB] to-[#FFE2EE] px-3.5 py-2 text-xs font-bold text-[#6E1F3E] shadow-sm">
-          <Sparkles size={14} className="shrink-0 text-[#C9487C]" />
-          <span>{toast}</span>
+      {feedback && (
+        <div
+          className={`break-words rounded-2xl border p-3 text-xs font-semibold shadow-xs ${
+            feedback.type === 'success'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+              : 'border-rose-300 bg-rose-50 text-rose-700'
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
-      {/* Form 3D (tanpa kotak pembungkus luar yang kaku) */}
-      <form onSubmit={(e) => void handleSaveReminder(e)} className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Nama Obat</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Amoxicillin"
-              className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3.5 py-2.5 text-xs font-semibold text-[#4A152A] shadow-[0_3px_0_#F2BED4,inset_0_1px_0_#FFFFFF] placeholder:font-normal placeholder:text-[#B56D89] focus:border-[#C9487C] focus:outline-none focus:ring-2 focus:ring-[#F4A7C7]/60"
-            />
-          </div>
+      <div className="space-y-3.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-white to-[#FFE6F0] p-4 shadow-[0_4px_0_#F1BBD2]">
+        <div>
+          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Nama Obat</label>
+          <input
+            type="text"
+            placeholder="Contoh: Amoxicillin"
+            value={form.medicine_name}
+            onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
+            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-medium text-[#4A152A] shadow-inner focus:border-[#C9487C] focus:outline-none"
+          />
+        </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Dosis</label>
-            <input
-              type="text"
-              value={dosage}
-              onChange={(e) => setDosage(e.target.value)}
-              placeholder="Contoh: 500 mg"
-              className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3.5 py-2.5 text-xs font-semibold text-[#4A152A] shadow-[0_3px_0_#F2BED4,inset_0_1px_0_#FFFFFF] placeholder:font-normal placeholder:text-[#B56D89] focus:border-[#C9487C] focus:outline-none focus:ring-2 focus:ring-[#F4A7C7]/60"
-            />
-          </div>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Dosis</label>
+          <input
+            type="text"
+            placeholder="Contoh: 500 mg"
+            value={form.dosage}
+            onChange={(e) => setForm({ ...form, dosage: e.target.value })}
+            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-medium text-[#4A152A] shadow-inner focus:border-[#C9487C] focus:outline-none"
+          />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Frekuensi</label>
           <select
-            value={frequency}
-            onChange={(e) => handleFrequencyChange(e.target.value as FrequencyKey)}
-            className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3.5 py-2.5 text-xs font-bold text-[#4A152A] shadow-[0_3px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none focus:ring-2 focus:ring-[#F4A7C7]/60"
+            value={form.frequency}
+            onChange={(e) => handleFrequencyChange(e.target.value)}
+            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
           >
-            {(Object.keys(FREQUENCY_CONFIG) as FrequencyKey[]).map((key) => (
-              <option key={key} value={key}>
-                {FREQUENCY_CONFIG[key].label}
-              </option>
-            ))}
+            <option>1x sehari</option>
+            <option>2x sehari (Setiap 12 jam)</option>
+            <option>3x sehari (Setiap 8 jam)</option>
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5C1D35]">
-              Waktu Pengingat Pertama
-            </label>
-            <div className="relative">
-              <input
-                type="time"
-                value={firstTime}
-                onChange={(e) => handleFirstTimeChange(e.target.value)}
-                className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3 py-2.5 text-xs font-bold text-[#4A152A] shadow-[0_3px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Pola Pengulangan</label>
+        <div>
+          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Waktu Pengingat Pertama</label>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="time"
+              value={form.reminder_time}
+              onChange={(e) => handleStartTimeChange(e.target.value)}
+              className="rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+            />
             <select
-              value={repeatPattern}
-              onChange={(e) => setRepeatPattern(e.target.value as RepeatPattern)}
-              className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3 py-2.5 text-xs font-bold text-[#4A152A] shadow-[0_3px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+              value={form.repeat_interval}
+              onChange={(e) => setForm({ ...form, repeat_interval: e.target.value })}
+              className="rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
             >
-              <option value="daily">Setiap hari</option>
-              <option value="alternate">Selang sehari</option>
+              <option>Setiap hari</option>
+              <option>Hari tertentu</option>
             </select>
           </div>
-        </div>
 
-        {/* Jadwal Hari Ini 3D */}
-        <div className="space-y-2.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-[#FFF1F7] to-[#FFE1EE] p-3.5 shadow-[0_4px_0_#EFAEC9]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#5C1D35]">
-              <Clock size={14} className="text-[#C9487C]" />
-              <span>Jadwal Hari Ini</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleResetSchedule}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E67AA6] bg-white px-2.5 py-1 text-[10px] font-bold text-[#8A2650] shadow-[0_2px_0_#F2BED4] transition active:translate-y-0.5"
-            >
-              <RotateCcw size={11} />
-              <span>Reset Otomatis</span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {scheduleTimes.map((slot, idx) => (
-              <div
-                key={`${slot}-${idx}`}
-                className="flex items-center gap-1 rounded-2xl border border-[#E67AA6] bg-white px-2.5 py-1.5 shadow-[0_3px_0_#F2BED4]"
-              >
-                <input
-                  type="time"
-                  value={slot}
-                  onChange={(e) => handleUpdateSlotTime(idx, e.target.value)}
-                  className="bg-transparent text-xs font-bold text-[#5C1D35] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSlot(idx)}
-                  aria-label={`Hapus jam ${slot}`}
-                  className="rounded-lg p-0.5 text-[#A64B70] transition hover:bg-[#FFE4EF] hover:text-[#7C2C48]"
-                >
-                  <X size={13} />
-                </button>
+          <div className="mt-2.5 space-y-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF5F9] to-[#FFE1EE] p-3 shadow-[0_3px_0_#EFAEC9]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5C1D35]">
+                <Clock size={13} className="text-[#C9487C]" />
+                <span>Jadwal Hari Ini (Bisa Diubah / Hapus / Tambah)</span>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => setCustomSlots(generateScheduleTimes(form.reminder_time, form.frequency))}
+                className="text-[10px] font-bold text-[#B83B6D] underline hover:text-[#7C2C48]"
+              >
+                Reset Otomatis
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleAddSlot}
-              className="inline-flex items-center gap-1 rounded-2xl bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] px-3.5 py-1.5 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_3px_0_#9E2F5B] transition active:translate-y-0.5"
-            >
-              <Plus size={14} strokeWidth={2.6} />
-              <span>Tambah Jam</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {customSlots.map((slot, idx) => (
+                <div
+                  key={`${idx}-${slot}`}
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#E67AA6] bg-white px-2 py-1 shadow-[0_2px_0_#F2BED4]"
+                >
+                  <input
+                    type="time"
+                    value={slot}
+                    onChange={(e) => handleSlotChange(idx, e.target.value)}
+                    aria-label={`Jam ke-${idx + 1}`}
+                    className="bg-transparent text-[11px] font-bold text-[#5C1D35] focus:outline-none"
+                  />
+                  {customSlots.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSlot(idx)}
+                      aria-label={`Hapus jam ${slot}`}
+                      className="rounded-full p-0.5 text-[#A64B70] hover:bg-[#FFE4EF] hover:text-rose-600"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 pt-0.5">
+              <input
+                type="time"
+                value={newSlotTime}
+                onChange={(e) => setNewSlotTime(e.target.value)}
+                aria-label="Jam tambahan"
+                className="rounded-xl border border-[#E67AA6] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#4A152A]"
+              />
+              <button
+                type="button"
+                onClick={handleAddSlot}
+                className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_3px_0_#9E2F5B] transition active:translate-y-0.5"
+              >
+                <Plus size={13} />
+                Tambah Jam
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Durasi Pengobatan */}
         <div>
-          <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#5C1D35]">
-            <Calendar size={13} className="text-[#C9487C]" />
-            <span>Durasi Pengobatan (Tanggal Selesai)</span>
+          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">
+            Durasi Pengobatan (Tanggal Selesai)
           </label>
           <input
             type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="w-full rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF8FB] px-3.5 py-2.5 text-xs font-bold text-[#4A152A] shadow-[0_3px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+            value={form.end_date}
+            onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] px-4 py-3 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-60"
-        >
-          <PillIcon3D sizeClass="h-5 w-5" />
-          <span>{saving ? 'Menyimpan...' : 'Simpan Pengingat Obat'}</span>
-        </button>
-      </form>
+        <div className="flex items-center gap-2 pt-1 text-xs text-[#8A2650]">
+          <Info size={16} className="text-[#C9487C]" />
+          <span className="font-semibold">Sesuai resep dokter</span>
+        </div>
+      </div>
 
-      {/* Daftar Pengingat Aktif 3D */}
-      {reminders.length > 0 && (
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold text-[#7C2C48]">
-              Jadwal Aktif ({reminders.length} obat)
-            </h2>
-            <span className="text-[10px] font-bold text-[#8A2650]">{totalSlots} dosis/hari</span>
-          </div>
+      <button
+        type="submit"
+        disabled={saving}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] py-3.5 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-60"
+      >
+        <Bookmark size={16} />
+        {saving ? 'Menyimpan...' : 'Simpan Pengingat'}
+      </button>
 
-          <div className="space-y-2.5">
-            {reminders.map((item) => (
+      <div className="space-y-2.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-white to-[#FFE6F0] p-4 shadow-[0_4px_0_#F1BBD2]">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold text-[#5C1D35]">Daftar Obat Tersimpan</h2>
+          <span className="text-[11px] font-bold text-[#8A2650]">{medications.length} obat</span>
+        </div>
+
+        {medications.length === 0 ? (
+          <p className="py-2 text-xs text-[#8A2650]">Belum ada jadwal obat tersimpan.</p>
+        ) : (
+          <div className="space-y-2">
+            {medications.map((med) => (
               <div
-                key={item.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-white to-[#FFE6F0] p-3 shadow-[0_4px_0_#F1BBD2]"
+                key={med.id}
+                className="rounded-2xl border border-[#F2BED4] bg-white/95 p-3 text-xs shadow-2xs"
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <PillIcon3D sizeClass="h-5 w-5" />
-                    <p className="truncate text-xs font-bold text-[#4A152A]">{item.name}</p>
-                    <span className="rounded-full bg-[#F9C6DC] px-2 py-0.5 text-[10px] font-bold text-[#7C2C48]">
-                      {item.dosage}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-medium text-[#7C2C48]">
-                    Jam: {item.times.join(' • ')} • Sampai {item.endDate}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-[#4A152A]">
+                    {med.medicine_name}{' '}
+                    <span className="font-semibold text-[#8A2650]">({med.dosage})</span>
                   </p>
-                  <p className="text-[10px] font-bold text-[#B83B6D]">
-                    Diminum hari ini: {item.takenToday} / {Math.max(1, item.times.length)} dosis
-                  </p>
+                  <span className="rounded-full bg-[#F9C6DC] px-2.5 py-0.5 text-[10px] font-bold text-[#7C2C48]">
+                    {med.is_taken_today ? 'Sudah diminum' : 'Aktif'}
+                  </span>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleTakeDose(item.id)}
-                    aria-label={`Catat dosis ${item.name}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-gradient-to-b from-emerald-50 to-emerald-100 text-emerald-700 shadow-[0_3px_0_#A7F3D0] transition active:translate-y-0.5"
-                  >
-                    <CheckCircle2 size={16} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteReminder(item.id)}
-                    aria-label={`Hapus ${item.name}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-gradient-to-b from-white to-[#FFE4E6] text-rose-600 shadow-[0_3px_0_#FECDD3] transition active:translate-y-0.5"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
+                <p className="mt-1 text-[11px] font-medium text-[#7C2C48]">
+                  {med.frequency}
+                  {SEP}Jam:{' '}
+                  <span className="font-bold text-[#4A152A]">{med.reminder_time || '-'}</span>
+                </p>
               </div>
             ))}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </form>
   );
 }
