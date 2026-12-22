@@ -68,6 +68,90 @@ async function persistSummaryToApi(nextSummary: DashboardSummary) {
   }
 }
 
+function CatFace3D({
+  className = '',
+  idSuffix = 'default',
+}: {
+  className?: string;
+  idSuffix?: string;
+}) {
+  const coatGradId = `catCoat-${idSuffix}`;
+  const innerEarId = `catEar-${idSuffix}`;
+
+  return (
+    <svg
+      viewBox="0 0 76 46"
+      aria-hidden="true"
+      className={`pointer-events-none shrink-0 drop-shadow-[0_2px_3px_rgba(138,38,80,0.28)] ${className}`}
+    >
+      <defs>
+        <linearGradient id={coatGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFF8FB" />
+          <stop offset="65%" stopColor="#FFD6E7" />
+          <stop offset="100%" stopColor="#F5A9C8" />
+        </linearGradient>
+        <linearGradient id={innerEarId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="100%" stopColor="#E11D48" />
+        </linearGradient>
+      </defs>
+
+      <path
+        d="M12 24 L15 5 L29 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M16.2 20 L17.6 10.5 L24.5 16.5 Z" fill={`url(#${innerEarId})`} />
+
+      <path
+        d="M64 24 L61 5 L47 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M59.8 20 L58.4 10.5 L51.5 16.5 Z" fill={`url(#${innerEarId})`} />
+
+      <ellipse
+        cx="38"
+        cy="28"
+        rx="23"
+        ry="15.5"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+      />
+      <ellipse cx="38" cy="18.5" rx="9" ry="3.2" fill="#FFFFFF" opacity="0.7" />
+
+      <circle cx="29.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="28.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+      <circle cx="46.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="45.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+
+      <ellipse cx="23.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+      <ellipse cx="52.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+
+      <path d="M36 30.2 L40 30.2 L38 32.8 Z" fill="#E11D48" />
+      <path
+        d="M34.3 34.3 Q36.2 36.8 38 34.2 Q39.8 36.8 41.7 34.3"
+        fill="none"
+        stroke="#7C2C48"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+
+      <path
+        d="M12 29 L19 30 M12.5 33.5 L19.5 33 M64 29 L57 30 M63.5 33.5 L56.5 33"
+        stroke="#B85D7A"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function HomePage() {
   const [userName, setUserName] = useState<string>('Teman');
   const [summary, setSummary] = useState<DashboardSummary>(DEFAULT_SUMMARY);
@@ -240,45 +324,53 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="px-4 pt-3 pb-20 space-y-3">
+    <div className="px-4 pt-2.5 pb-16 space-y-2.5">
       {/* Header Brand */}
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-full bg-pink-200/80 ring-1 ring-pink-300/70 flex items-center justify-center text-[#9C4260]">
-            <Flower2 size={20} strokeWidth={2.4} />
+          <div className="w-8 h-8 rounded-full bg-pink-200/80 ring-1 ring-pink-300/70 flex items-center justify-center text-[#9C4260]">
+            <Flower2 size={18} strokeWidth={2.4} />
           </div>
           <div>
-            <h1 className="text-base font-bold text-[#9C4260] leading-tight">Vylora Care</h1>
-            <p className="text-[10px] text-slate-600">Your Health, Your Care, Your Confidence.</p>
+            <h1 className="text-sm font-bold text-[#9C4260] leading-tight">Vylora Care</h1>
+            <p className="text-[10px] text-slate-600 leading-none">Your Health, Your Care, Your Confidence.</p>
           </div>
         </div>
       </div>
 
       {/* Greeting Banner */}
       <div>
-        <h2 className="text-lg font-bold text-slate-900 leading-tight">Hai, {userName}!</h2>
-        <p className="text-[11px] text-slate-600 mb-2">Yuk jaga kesehatanmu hari ini</p>
+        <div className="flex items-baseline justify-between mb-1.5">
+          <h2 className="text-base font-bold text-slate-900 leading-tight">Hai, {userName}!</h2>
+          <p className="text-[10px] text-slate-600">Yuk jaga kesehatanmu hari ini</p>
+        </div>
 
-        <div className="bg-gradient-to-r from-[#F7CEDC] to-[#EFC0D1] rounded-2xl px-3.5 py-2.5 flex items-center justify-between shadow-xs ring-1 ring-rose-200/70">
+        <div className="bg-gradient-to-r from-[#F7CEDC] to-[#EFC0D1] rounded-2xl px-3 py-2 flex items-center justify-between shadow-2xs ring-1 ring-rose-200/70">
           <div>
-            <h3 className="font-bold text-[#7C2C48] text-xs">Kesehatanmu hari ini</h3>
-            <p className="text-[11px] text-[#8A2650] mt-0.5 font-medium">Tetap semangat, kamu hebat!</p>
+            <h3 className="font-bold text-[#7C2C48] text-xs leading-tight">Kesehatanmu hari ini</h3>
+            <p className="text-[10px] text-[#8A2650] mt-0.5 font-medium">Tetap semangat, kamu hebat!</p>
           </div>
-          <Flower2 size={30} strokeWidth={2.2} className="text-[#9C4260]/85 shrink-0" />
+          <div className="flex items-center gap-1.5">
+            <CatFace3D idSuffix="banner" className="h-6 w-10" />
+            <Flower2 size={26} strokeWidth={2.2} className="text-[#9C4260]/85 shrink-0" />
+          </div>
         </div>
       </div>
 
-      {/* Ringkasan Hari Ini (tanpa kotak pink pembungkus luar) */}
+      {/* Ringkasan Hari Ini (tanpa bingkai pink terluar) */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <h3 className="text-xs font-bold text-[#7C2C48]">Ringkasan Hari Ini</h3>
+          <div className="flex items-center gap-1.5">
+            <CatFace3D idSuffix="summary" className="h-4 w-7" />
+            <h3 className="text-xs font-bold text-[#7C2C48]">Ringkasan Hari Ini</h3>
+          </div>
           <span className="text-[10px] font-bold text-[#8A2650]">Target harian</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-white/90 p-2.5 rounded-2xl border border-[#E67AA6] shadow-2xs flex flex-col justify-between gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] p-2.5 rounded-2xl border border-[#E67AA6] shadow-2xs flex flex-col justify-between gap-1.5">
             <div>
-              <div className="flex items-center justify-between text-[11px] text-[#5C1D35] mb-1">
+              <div className="flex items-center justify-between text-[11px] text-[#5C1D35] mb-0.5">
                 <div className="flex items-center gap-1.5 font-bold">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-100 text-sky-700">
                     <Droplet size={12} strokeWidth={2.5} />
@@ -289,9 +381,9 @@ export default function HomePage() {
                   type="button"
                   onClick={openWaterEditor}
                   aria-label="Edit Minum Air"
-                  className="p-1 rounded-md text-[#8A2650] hover:bg-[#F9C6DC]/60 transition"
+                  className="p-0.5 rounded-md text-[#8A2650] hover:bg-[#F9C6DC]/60 transition"
                 >
-                  <Pencil size={12} strokeWidth={2.4} />
+                  <Pencil size={11} strokeWidth={2.4} />
                 </button>
               </div>
 
@@ -320,23 +412,23 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setEditingWater(false)}
-                      className="p-1 rounded bg-white text-[#7C2C48] border border-[#E67AA6]"
+                      className="p-0.5 rounded bg-white text-[#7C2C48] border border-[#E67AA6]"
                     >
-                      <X size={12} />
+                      <X size={11} />
                     </button>
                     <button
                       type="button"
                       onClick={saveWaterEditor}
-                      className="p-1 rounded bg-[#C9487C] text-white"
+                      className="p-0.5 rounded bg-[#C9487C] text-white"
                     >
-                      <Check size={12} />
+                      <Check size={11} />
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-sm font-bold text-[#4A152A]">
+                <p className="text-sm font-bold text-[#4A152A] leading-tight">
                   {summary.water.current}{' '}
-                  <span className="text-[11px] font-semibold text-[#8A2650]">
+                  <span className="text-[10px] font-semibold text-[#8A2650]">
                     / {summary.water.target} ml
                   </span>
                 </p>
@@ -347,17 +439,17 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => handleQuickAddWater(250)}
-                className="w-full py-1 px-2 rounded-lg bg-[#F9C6DC] text-[#7C2C48] text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
+                className="w-full py-1 px-2 rounded-lg bg-[#F9C6DC] text-[#7C2C48] text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
               >
-                <Plus size={12} strokeWidth={2.6} />
+                <Plus size={11} strokeWidth={2.6} />
                 <span>250 ml</span>
               </button>
             )}
           </div>
 
-          <div className="bg-white/90 p-2.5 rounded-2xl border border-[#E67AA6] shadow-2xs flex flex-col justify-between gap-2">
+          <div className="bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] p-2.5 rounded-2xl border border-[#E67AA6] shadow-2xs flex flex-col justify-between gap-1.5">
             <div>
-              <div className="flex items-center justify-between text-[11px] text-[#5C1D35] mb-1">
+              <div className="flex items-center justify-between text-[11px] text-[#5C1D35] mb-0.5">
                 <div className="flex items-center gap-1.5 font-bold">
                   <span className="flex h-5 w-5 items-center justify-center rounded-md bg-rose-100 text-rose-700">
                     <Pill size={12} strokeWidth={2.5} />
@@ -368,9 +460,9 @@ export default function HomePage() {
                   type="button"
                   onClick={openMedEditor}
                   aria-label="Edit Dosis Obat"
-                  className="p-1 rounded-md text-[#8A2650] hover:bg-[#F9C6DC]/60 transition"
+                  className="p-0.5 rounded-md text-[#8A2650] hover:bg-[#F9C6DC]/60 transition"
                 >
-                  <Pencil size={12} strokeWidth={2.4} />
+                  <Pencil size={11} strokeWidth={2.4} />
                 </button>
               </div>
 
@@ -399,23 +491,23 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setEditingMed(false)}
-                      className="p-1 rounded bg-white text-[#7C2C48] border border-[#E67AA6]"
+                      className="p-0.5 rounded bg-white text-[#7C2C48] border border-[#E67AA6]"
                     >
-                      <X size={12} />
+                      <X size={11} />
                     </button>
                     <button
                       type="button"
                       onClick={saveMedEditor}
-                      className="p-1 rounded bg-[#C9487C] text-white"
+                      className="p-0.5 rounded bg-[#C9487C] text-white"
                     >
-                      <Check size={12} />
+                      <Check size={11} />
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-sm font-bold text-[#4A152A]">
+                <p className="text-sm font-bold text-[#4A152A] leading-tight">
                   {summary.medication.taken}{' '}
-                  <span className="text-[11px] font-semibold text-[#8A2650]">
+                  <span className="text-[10px] font-semibold text-[#8A2650]">
                     / {summary.medication.total} dosis
                   </span>
                 </p>
@@ -426,9 +518,9 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleQuickAddDose}
-                className="w-full py-1 px-2 rounded-lg bg-[#F9C6DC] text-[#7C2C48] text-[11px] font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
+                className="w-full py-1 px-2 rounded-lg bg-[#F9C6DC] text-[#7C2C48] text-[10px] font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
               >
-                <Plus size={12} strokeWidth={2.6} />
+                <Plus size={11} strokeWidth={2.6} />
                 <span>Dosis</span>
               </button>
             )}
@@ -436,26 +528,29 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Menu Utama (tanpa kotak pink pembungkus luar) */}
+      {/* Menu Utama (tanpa bingkai pink terluar) */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <h3 className="text-xs font-bold text-[#7C2C48]">Menu Utama</h3>
+          <div className="flex items-center gap-1.5">
+            <CatFace3D idSuffix="menu" className="h-4 w-7" />
+            <h3 className="text-xs font-bold text-[#7C2C48]">Menu Utama</h3>
+          </div>
           <span className="text-[10px] font-bold text-[#8A2650]">Akses cepat</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           {coreMenus.map((menu) => {
             const Icon = menu.icon;
             return (
               <Link
                 key={menu.title}
                 href={menu.href}
-                className="bg-white/90 px-3 py-2.5 rounded-2xl border border-[#E67AA6] shadow-2xs hover:border-[#C9487C] active:scale-[0.98] flex items-center gap-2.5 transition"
+                className="bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] px-2.5 py-2 rounded-2xl border border-[#E67AA6] shadow-2xs hover:border-[#C9487C] active:scale-[0.98] flex items-center gap-2 transition"
               >
-                <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${menu.badge}`}>
-                  <Icon size={18} strokeWidth={2.4} />
+                <div className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center ${menu.badge}`}>
+                  <Icon size={16} strokeWidth={2.4} />
                 </div>
-                <span className="text-xs font-bold text-[#5C1D35] leading-snug">
+                <span className="text-[11px] font-bold text-[#5C1D35] leading-tight">
                   {menu.title}
                 </span>
               </Link>
@@ -464,18 +559,18 @@ export default function HomePage() {
 
           <Link
             href="/profile"
-            className="col-span-2 bg-white/95 px-3.5 py-2.5 rounded-2xl border border-[#D95B8E] shadow-2xs hover:border-[#B83B6D] active:scale-[0.98] flex items-center justify-between transition"
+            className="col-span-2 bg-gradient-to-r from-[#FFE3EE] via-[#FFF7FA] to-[#FAD0E2] px-3 py-2 rounded-2xl border border-[#D95B8E] shadow-2xs hover:border-[#B83B6D] active:scale-[0.98] flex items-center justify-between transition"
           >
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center bg-[#F9C6DC] text-[#8A2650]">
-                <User size={18} strokeWidth={2.4} />
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 shrink-0 rounded-xl flex items-center justify-center bg-[#F9C6DC] text-[#8A2650]">
+                <User size={16} strokeWidth={2.4} />
               </div>
               <div className="text-left">
-                <p className="text-xs font-bold text-[#5C1D35]">Profil & Akun</p>
-                <p className="text-[10px] font-medium text-[#8A2650]">Target harian & informasi pengguna</p>
+                <p className="text-[11px] font-bold text-[#5C1D35] leading-tight">Profil & Akun</p>
+                <p className="text-[10px] font-medium text-[#8A2650] leading-tight">Target harian & informasi pengguna</p>
               </div>
             </div>
-            <ChevronRight size={16} strokeWidth={2.4} className="text-[#B83B6D] shrink-0" />
+            <ChevronRight size={15} strokeWidth={2.4} className="text-[#B83B6D] shrink-0" />
           </Link>
         </div>
       </div>
