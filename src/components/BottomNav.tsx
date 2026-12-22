@@ -19,7 +19,7 @@ function NavIcon3D({ kind, active }: { kind: NavKey; active: boolean }) {
 
   if (kind === 'home') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-7 w-7 ${shadow}`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-6 w-6 ${shadow}`}>
         <defs>
           <linearGradient id="navHomeRoof" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FB7185" />
@@ -53,7 +53,7 @@ function NavIcon3D({ kind, active }: { kind: NavKey; active: boolean }) {
 
   if (kind === 'education') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-7 w-7 ${shadow}`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-6 w-6 ${shadow}`}>
         <defs>
           <linearGradient id="navBookLeft" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#93C5FD" />
@@ -85,7 +85,7 @@ function NavIcon3D({ kind, active }: { kind: NavKey; active: boolean }) {
 
   if (kind === 'history') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-7 w-7 ${shadow}`}>
+      <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-6 w-6 ${shadow}`}>
         <defs>
           <linearGradient id="navClockFace" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FFFFFF" />
@@ -123,7 +123,7 @@ function NavIcon3D({ kind, active }: { kind: NavKey; active: boolean }) {
   }
 
   return (
-    <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-7 w-7 ${shadow}`}>
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={`h-6 w-6 ${shadow}`}>
       <defs>
         <linearGradient id="navUserGrad" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#F472B6" />
@@ -145,49 +145,51 @@ export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#E67AA6] bg-white/95 px-3 py-2 backdrop-blur"
-    >
-      <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
-        {NAV_ITEMS.map(({ href, label, key }) => {
-          const isActive = href === '/' ? pathname === '/' : pathname.startsWith(href);
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center">
+      <nav
+        aria-label="Navigasi utama"
+        className="pointer-events-auto w-full max-w-[430px] rounded-t-3xl border-t-2 border-x-2 border-[#E67AA6] bg-white/95 px-3 pt-3 pb-2 shadow-[0_-6px_20px_-8px_rgba(156,42,92,0.28)] backdrop-blur"
+      >
+        <div className="grid grid-cols-4 gap-1">
+          {NAV_ITEMS.map(({ href, label, key }) => {
+            const isActive = href === '/' ? pathname === '/' : pathname.startsWith(href);
 
-          return (
-            <Link
-              key={href}
-              href={href}
-              className="group flex flex-col items-center gap-1 py-0.5"
-            >
-              <span
-                className={`relative flex h-11 w-11 items-center justify-center rounded-2xl transition ${
-                  isActive
-                    ? 'bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] ring-2 ring-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_10px_-3px_rgba(156,42,92,0.4)]'
-                    : 'bg-gradient-to-b from-white to-[#F1F5F9] ring-1 ring-[#E2E8F0] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] group-hover:from-[#FFF7FA] group-hover:to-[#FCE7F3]'
-                }`}
+            return (
+              <Link
+                key={href}
+                href={href}
+                className="group flex flex-col items-center gap-1 py-0.5"
               >
-                {isActive && (
-                  <svg
-                    viewBox="0 0 40 10"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-2 h-2.5 w-8 text-[#DF6898]"
-                  >
-                    <path d="M4 9 L9 1 L15 9 Z M25 9 L31 1 L36 9 Z" fill="currentColor" />
-                  </svg>
-                )}
-                <NavIcon3D kind={key} active={isActive} />
-              </span>
-              <span
-                className={`text-[11px] leading-none ${
-                  isActive ? 'font-bold text-[#8A2650]' : 'font-semibold text-[#475569]'
-                }`}
-              >
-                {label}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+                <span
+                  className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition ${
+                    isActive
+                      ? 'bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] ring-2 ring-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_10px_-3px_rgba(156,42,92,0.4)]'
+                      : 'bg-gradient-to-b from-white to-[#F1F5F9] ring-1 ring-[#E2E8F0] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] group-hover:from-[#FFF7FA] group-hover:to-[#FCE7F3]'
+                  }`}
+                >
+                  {isActive && (
+                    <svg
+                      viewBox="0 0 40 10"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-1.5 h-2 w-7 text-[#DF6898]"
+                    >
+                      <path d="M4 9 L9 1 L15 9 Z M25 9 L31 1 L36 9 Z" fill="currentColor" />
+                    </svg>
+                  )}
+                  <NavIcon3D kind={key} active={isActive} />
+                </span>
+                <span
+                  className={`text-[11px] leading-none ${
+                    isActive ? 'font-bold text-[#8A2650]' : 'font-semibold text-[#475569]'
+                  }`}
+                >
+                  {label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
   );
 }
