@@ -14,7 +14,19 @@ const DEFAULT_SUMMARY: DashboardSummary = {
   medication: { taken: 1, total: 2 },
 };
 
-type MenuIcon3DKey = 'water' | 'urinary' | 'medication' | 'womens' | 'education' | 'history' | 'profile';
+type MenuIcon3DKey =
+  | 'water'
+  | 'urinary'
+  | 'medication'
+  | 'womens'
+  | 'education'
+  | 'history'
+  | 'profile';
+
+const CUTE_FONT_STYLE = {
+  fontFamily:
+    'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
+} as const;
 
 function getCoreName(fullName?: string | null): string {
   if (!fullName) return 'Teman';
@@ -144,7 +156,11 @@ function CatFace3D({
 function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClass?: string }) {
   if (kind === 'water') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(2,132,199,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(2,132,199,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraWater3d" x1="20%" y1="0%" x2="80%" y2="100%">
             <stop offset="0%" stopColor="#BAE6FD" />
@@ -156,14 +172,26 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
           d="M18 5 C18 5 8.5 16.3 8.5 23.2 C8.5 28.5 12.7 32 18 32 C23.3 32 27.5 28.5 27.5 23.2 C27.5 16.3 18 5 18 5 Z"
           fill="url(#vyloraWater3d)"
         />
-        <ellipse cx="14.5" cy="21" rx="2.3" ry="4.4" transform="rotate(-18 14.5 21)" fill="#E0F2FE" opacity="0.85" />
+        <ellipse
+          cx="14.5"
+          cy="21"
+          rx="2.3"
+          ry="4.4"
+          transform="rotate(-18 14.5 21)"
+          fill="#E0F2FE"
+          opacity="0.85"
+        />
       </svg>
     );
   }
 
   if (kind === 'urinary') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(124,58,237,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(124,58,237,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraUrine3d" x1="15%" y1="0%" x2="85%" y2="100%">
             <stop offset="0%" stopColor="#DDD6FE" />
@@ -182,7 +210,11 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
 
   if (kind === 'medication') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(225,29,72,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(225,29,72,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraPillTop" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FDA4AF" />
@@ -195,7 +227,16 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
         </defs>
         <g transform="rotate(-38 18 18)">
           <rect x="6" y="12" width="12" height="12" rx="6" fill="url(#vyloraPillTop)" />
-          <rect x="18" y="12" width="12" height="12" rx="6" fill="url(#vyloraPillBot)" stroke="#FDA4AF" strokeWidth="1" />
+          <rect
+            x="18"
+            y="12"
+            width="12"
+            height="12"
+            rx="6"
+            fill="url(#vyloraPillBot)"
+            stroke="#FDA4AF"
+            strokeWidth="1"
+          />
           <path d="M10.5 15.2 h4" stroke="#FFE4E6" strokeWidth="1.8" strokeLinecap="round" />
         </g>
       </svg>
@@ -204,7 +245,11 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
 
   if (kind === 'womens') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(219,39,119,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(219,39,119,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraPetal3d" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FBCFE8" />
@@ -224,7 +269,11 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
 
   if (kind === 'education') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(37,99,235,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(37,99,235,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraBook3d" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#93C5FD" />
@@ -242,7 +291,11 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
 
   if (kind === 'history') {
     return (
-      <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(5,150,105,0.3)]`}>
+      <svg
+        viewBox="0 0 36 36"
+        aria-hidden="true"
+        className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(5,150,105,0.3)]`}
+      >
         <defs>
           <linearGradient id="vyloraClock3d" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#A7F3D0" />
@@ -252,13 +305,23 @@ function Icon3D({ kind, sizeClass = 'h-7 w-7' }: { kind: MenuIcon3DKey; sizeClas
         </defs>
         <circle cx="18.5" cy="18.5" r="10.5" fill="url(#vyloraClock3d)" />
         <circle cx="18.5" cy="18.5" r="7.2" fill="#ECFDF5" />
-        <path d="M18.5 14 v4.8 l3.3 1.9" fill="none" stroke="#065F46" strokeWidth="2.2" strokeLinecap="round" />
+        <path
+          d="M18.5 14 v4.8 l3.3 1.9"
+          fill="none"
+          stroke="#065F46"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 36 36" aria-hidden="true" className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(156,42,92,0.3)]`}>
+    <svg
+      viewBox="0 0 36 36"
+      aria-hidden="true"
+      className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(156,42,92,0.3)]`}
+    >
       <defs>
         <linearGradient id="vyloraUser3d" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#F9A8D4" />
@@ -447,17 +510,20 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="flex min-h-[calc(100dvh-74px)] flex-col justify-between px-4 pt-3.5 pb-24">
+    <div
+      style={CUTE_FONT_STYLE}
+      className="flex min-h-[calc(100dvh-74px)] flex-col justify-between px-4 pt-3.5 pb-24 tracking-wide"
+    >
       {/* Header + Greeting */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] ring-1 ring-pink-300/80 shadow-xs">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] shadow-xs ring-1 ring-pink-300/80">
               <Icon3D kind="womens" sizeClass="h-7 w-7" />
             </div>
             <div>
               <h1 className="text-base font-bold leading-tight text-[#9C4260]">Vylora Care</h1>
-              <p className="text-[11px] leading-tight text-slate-600">
+              <p className="text-[11px] font-medium leading-tight text-slate-600">
                 Your Health, Your Care, Your Confidence.
               </p>
             </div>
@@ -465,9 +531,11 @@ export default function HomePage() {
         </div>
 
         <div>
-          <div className="mb-1.5 flex items-baseline justify-between">
-            <h2 className="text-lg font-bold leading-tight text-slate-900">Hai, {userName}!</h2>
-            <p className="text-[11px] text-slate-600">Yuk jaga kesehatanmu hari ini</p>
+          <div className="mb-1.5 flex items-baseline justify-between pr-1">
+            <h2 className="pl-4 text-lg font-bold leading-tight text-slate-900">
+              Hai, {userName}!
+            </h2>
+            <p className="text-[11px] font-medium text-slate-600">Yuk jaga kesehatanmu hari ini</p>
           </div>
 
           <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-[#F7CEDC] to-[#EFC0D1] px-4 py-3 shadow-xs ring-1 ring-rose-200/70">
@@ -487,7 +555,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Ringkasan Hari Ini (tanpa bingkai pink terluar) */}
+      {/* Ringkasan Hari Ini */}
       <div className="my-2.5">
         <div className="mb-1.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
@@ -660,7 +728,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Menu Utama + Profil (tanpa bingkai pink terluar) */}
+      {/* Menu Utama + Profil */}
       <div>
         <div className="mb-1.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
