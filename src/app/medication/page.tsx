@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Bell, Info, Bookmark, Clock, Plus, X } from 'lucide-react';
+import { ArrowLeft, Bell, Info, Bookmark, Clock, Plus, X, RotateCcw } from 'lucide-react';
 import { recordActivity } from '@/lib/activityLog';
 import {
   getAlarmDeviceId,
@@ -84,11 +84,11 @@ function CatFace3D({
     <svg
       viewBox="0 0 76 46"
       aria-hidden="true"
-      className={`pointer-events-none shrink-0 drop-shadow-[0_2px_3px_rgba(138,38,80,0.28)] ${className}`}
+      className={`pointer-events-none shrink-0 drop-shadow-[0_3px_4px_rgba(138,38,80,0.3)] ${className}`}
     >
       <defs>
         <linearGradient id={coatGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FFF8FB" />
+          <stop offset="0%" stopColor="#FFF9FC" />
           <stop offset="65%" stopColor="#FFD6E7" />
           <stop offset="100%" stopColor="#F5A9C8" />
         </linearGradient>
@@ -122,7 +122,7 @@ function CatFace3D({
         stroke="#D95B8E"
         strokeWidth="2"
       />
-      <ellipse cx="38" cy="18.5" rx="9" ry="3.2" fill="#FFFFFF" opacity="0.7" />
+      <ellipse cx="38" cy="18.5" rx="9" ry="3.2" fill="#FFFFFF" opacity="0.75" />
       <circle cx="29.5" cy="27.5" r="3.2" fill="#4A152A" />
       <circle cx="28.4" cy="26.3" r="1.15" fill="#FFFFFF" />
       <circle cx="46.5" cy="27.5" r="3.2" fill="#4A152A" />
@@ -146,7 +146,7 @@ function PillIcon3D({ sizeClass = 'h-6 w-6' }: { sizeClass?: string }) {
     <svg
       viewBox="0 0 36 36"
       aria-hidden="true"
-      className={`${sizeClass} drop-shadow-[0_2px_3px_rgba(219,39,119,0.35)]`}
+      className={`${sizeClass} drop-shadow-[0_3px_4px_rgba(219,39,119,0.38)]`}
     >
       <defs>
         <linearGradient id="med3dTop" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -332,36 +332,49 @@ export default function MedicationsPage() {
   };
 
   return (
-    <form style={CUTE_FONT_STYLE} onSubmit={handleSubmit} className="space-y-4 p-5 pb-24">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+    <form
+      style={CUTE_FONT_STYLE}
+      onSubmit={handleSubmit}
+      className="mx-auto max-w-[430px] space-y-4 rounded-[28px] border border-[#F0B6CE] bg-gradient-to-b from-[#FFF6FA] via-[#FFEBF3] to-[#FCE0EC] p-4 pb-24 shadow-[0_14px_30px_-14px_rgba(156,42,92,0.35)]"
+    >
+      {/* Header 3D */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href="/"
-            className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFE6F0] text-[#8A2650] shadow-[0_3px_0_#E67AA6] transition active:translate-y-0.5"
+            aria-label="Kembali ke Beranda"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFE4EF] text-[#8A2650] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#D86B98] transition hover:brightness-105 active:translate-y-0.5"
           >
             <ArrowLeft size={18} strokeWidth={2.5} />
           </Link>
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF8FB] to-[#FFE2EE] shadow-[0_3px_0_#F2BED4]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-[#FFF9FC] to-[#FFDCEB] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#E6A2BE]">
             <PillIcon3D />
           </div>
-          <div>
-            <h1 className="text-base font-bold leading-tight text-[#5C1D35]">Pengingat Obat</h1>
-            <p className="text-[11px] font-medium text-[#8A2650]">Jadwal 3D & alarm terhubung</p>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold leading-tight text-[#5C1D35]">
+              Pengingat Obat
+            </h1>
+            <p className="truncate text-[11px] font-medium text-[#8A2650]">
+              Jadwal 3D & alarm terhubung
+            </p>
           </div>
         </div>
         <CatFace3D idSuffix="header" className="h-7 w-11" />
       </div>
 
-      <div className="flex items-center gap-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-r from-[#FFF4F8] via-[#FFE6F0] to-[#F9C6DC]/75 p-3 text-xs text-[#6E1F3E] shadow-[0_4px_0_#F0B7CF]">
-        <Bell size={18} className="shrink-0 text-[#C9487C]" />
-        <p className="font-medium">
+      {/* Banner Info 3D */}
+      <div className="flex items-center gap-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-[#FFF9FC] to-[#FFE2EE] p-3 text-xs text-[#6E1F3E] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_#E6A2BE]">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/90 text-[#C9487C] shadow-xs ring-1 ring-[#F2BED4]">
+          <Bell size={16} />
+        </div>
+        <p className="font-medium leading-snug">
           Atur jadwal obat sesuai resep dokter; jadwal awal dihitung otomatis dan tetap bisa kamu sesuaikan.
         </p>
       </div>
 
       {feedback && (
         <div
-          className={`break-words rounded-2xl border p-3 text-xs font-semibold shadow-xs ${
+          className={`break-words rounded-2xl border p-3 text-xs font-semibold shadow-[0_3px_0_rgba(15,23,42,0.08)] ${
             feedback.type === 'success'
               ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
               : 'border-rose-300 bg-rose-50 text-rose-700'
@@ -371,7 +384,8 @@ export default function MedicationsPage() {
         </div>
       )}
 
-      <div className="space-y-3.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-white to-[#FFE6F0] p-4 shadow-[0_4px_0_#F1BBD2]">
+      {/* Form Card 3D */}
+      <div className="space-y-3.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
         <div>
           <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Nama Obat</label>
           <input
@@ -379,7 +393,7 @@ export default function MedicationsPage() {
             placeholder="Contoh: Amoxicillin"
             value={form.medicine_name}
             onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
-            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-medium text-[#4A152A] shadow-inner focus:border-[#C9487C] focus:outline-none"
+            className="w-full rounded-xl border border-[#E67AA6] bg-white px-3 py-2.5 text-xs font-semibold text-[#4A152A] placeholder:text-[#B57B94] shadow-[inset_0_2px_4px_rgba(138,38,80,0.08)] focus:border-[#C9487C] focus:outline-none"
           />
         </div>
 
@@ -390,7 +404,7 @@ export default function MedicationsPage() {
             placeholder="Contoh: 500 mg"
             value={form.dosage}
             onChange={(e) => setForm({ ...form, dosage: e.target.value })}
-            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-medium text-[#4A152A] shadow-inner focus:border-[#C9487C] focus:outline-none"
+            className="w-full rounded-xl border border-[#E67AA6] bg-white px-3 py-2.5 text-xs font-semibold text-[#4A152A] placeholder:text-[#B57B94] shadow-[inset_0_2px_4px_rgba(138,38,80,0.08)] focus:border-[#C9487C] focus:outline-none"
           />
         </div>
 
@@ -399,7 +413,7 @@ export default function MedicationsPage() {
           <select
             value={form.frequency}
             onChange={(e) => handleFrequencyChange(e.target.value)}
-            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+            className="w-full rounded-xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF4F8] px-3 py-2.5 text-xs font-bold text-[#4A152A] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#E6A2BE] focus:border-[#C9487C] focus:outline-none"
           >
             <option>1x sehari</option>
             <option>2x sehari (Setiap 12 jam)</option>
@@ -408,44 +422,53 @@ export default function MedicationsPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">Waktu Pengingat Pertama</label>
+          <label className="mb-1 block text-xs font-bold text-[#5C1D35]">
+            Waktu Pengingat Pertama
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <input
               type="time"
               value={form.reminder_time}
               onChange={(e) => handleStartTimeChange(e.target.value)}
-              className="rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+              className="w-full rounded-xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF4F8] px-2.5 py-2.5 text-xs font-bold text-[#4A152A] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#E6A2BE] focus:border-[#C9487C] focus:outline-none"
             />
             <select
               value={form.repeat_interval}
               onChange={(e) => setForm({ ...form, repeat_interval: e.target.value })}
-              className="rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+              className="w-full rounded-xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF4F8] px-2.5 py-2.5 text-xs font-bold text-[#4A152A] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#E6A2BE] focus:border-[#C9487C] focus:outline-none"
             >
               <option>Setiap hari</option>
               <option>Hari tertentu</option>
             </select>
           </div>
 
-          <div className="mt-2.5 space-y-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF5F9] to-[#FFE1EE] p-3 shadow-[0_3px_0_#EFAEC9]">
+          <div className="mt-3 space-y-2.5 rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-[#FFF7FA] to-[#FFE2EE] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_#E6A2BE]">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5C1D35]">
-                <Clock size={13} className="text-[#C9487C]" />
-                <span>Jadwal Hari Ini (Bisa Diubah / Hapus / Tambah)</span>
+              <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[#5C1D35]">
+                <Clock size={13} className="shrink-0 text-[#C9487C]" />
+                <span className="truncate">Jadwal Hari Ini</span>
               </div>
               <button
                 type="button"
-                onClick={() => setCustomSlots(generateScheduleTimes(form.reminder_time, form.frequency))}
-                className="text-[10px] font-bold text-[#B83B6D] underline hover:text-[#7C2C48]"
+                onClick={() =>
+                  setCustomSlots(generateScheduleTimes(form.reminder_time, form.frequency))
+                }
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[#E67AA6] bg-white px-2.5 py-1 text-[10px] font-bold text-[#A62F5F] shadow-[0_2px_0_#E6A2BE] transition hover:bg-[#FFF0F6] active:translate-y-0.5"
               >
+                <RotateCcw size={10} />
                 Reset Otomatis
               </button>
             </div>
+
+            <p className="text-[10px] font-medium text-[#8A2650]">
+              Bisa diubah, dihapus, atau ditambah jamnya.
+            </p>
 
             <div className="flex flex-wrap gap-2">
               {customSlots.map((slot, idx) => (
                 <div
                   key={`${idx}-${slot}`}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#E67AA6] bg-white px-2 py-1 shadow-[0_2px_0_#F2BED4]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#E67AA6] bg-white px-2 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_#E6A2BE]"
                 >
                   <input
                     type="time"
@@ -459,7 +482,7 @@ export default function MedicationsPage() {
                       type="button"
                       onClick={() => handleRemoveSlot(idx)}
                       aria-label={`Hapus jam ${slot}`}
-                      className="rounded-full p-0.5 text-[#A64B70] hover:bg-[#FFE4EF] hover:text-rose-600"
+                      className="rounded-full p-0.5 text-[#A64B70] transition hover:bg-[#FFE4EF] hover:text-rose-600"
                     >
                       <X size={12} />
                     </button>
@@ -474,14 +497,14 @@ export default function MedicationsPage() {
                 value={newSlotTime}
                 onChange={(e) => setNewSlotTime(e.target.value)}
                 aria-label="Jam tambahan"
-                className="rounded-xl border border-[#E67AA6] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#4A152A]"
+                className="min-w-0 flex-1 rounded-xl border border-[#E67AA6] bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#4A152A] shadow-[inset_0_1px_2px_rgba(138,38,80,0.08)]"
               />
               <button
                 type="button"
                 onClick={handleAddSlot}
-                className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_3px_0_#9E2F5B] transition active:translate-y-0.5"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] px-3 py-1.5 text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_3px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5"
               >
-                <Plus size={13} />
+                <Plus size={13} strokeWidth={2.6} />
                 Tambah Jam
               </button>
             </div>
@@ -496,29 +519,33 @@ export default function MedicationsPage() {
             type="date"
             value={form.end_date}
             onChange={(e) => setForm({ ...form, end_date: e.target.value })}
-            className="w-full rounded-xl border border-[#E67AA6] bg-white p-2.5 text-xs font-bold text-[#4A152A] shadow-[0_2px_0_#F2BED4] focus:border-[#C9487C] focus:outline-none"
+            className="w-full rounded-xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFF4F8] px-3 py-2.5 text-xs font-bold text-[#4A152A] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#E6A2BE] focus:border-[#C9487C] focus:outline-none"
           />
         </div>
 
         <div className="flex items-center gap-2 pt-1 text-xs text-[#8A2650]">
-          <Info size={16} className="text-[#C9487C]" />
+          <Info size={16} className="shrink-0 text-[#C9487C]" />
           <span className="font-semibold">Sesuai resep dokter</span>
         </div>
       </div>
 
+      {/* Tombol Simpan 3D */}
       <button
         type="submit"
         disabled={saving}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] py-3.5 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] py-3.5 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_5px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-60"
       >
         <Bookmark size={16} />
         {saving ? 'Menyimpan...' : 'Simpan Pengingat'}
       </button>
 
-      <div className="space-y-2.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-br from-[#FFF9FC] via-white to-[#FFE6F0] p-4 shadow-[0_4px_0_#F1BBD2]">
+      {/* Daftar Obat Tersimpan 3D */}
+      <div className="space-y-2.5 rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-bold text-[#5C1D35]">Daftar Obat Tersimpan</h2>
-          <span className="text-[11px] font-bold text-[#8A2650]">{medications.length} obat</span>
+          <span className="rounded-full bg-[#FFE0EE] px-2.5 py-0.5 text-[11px] font-bold text-[#8A2650] ring-1 ring-[#F2BED4]">
+            {medications.length} obat
+          </span>
         </div>
 
         {medications.length === 0 ? (
@@ -528,14 +555,14 @@ export default function MedicationsPage() {
             {medications.map((med) => (
               <div
                 key={med.id}
-                className="rounded-2xl border border-[#F2BED4] bg-white/95 p-3 text-xs shadow-2xs"
+                className="rounded-2xl border border-[#E67AA6] bg-white p-3 text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#F2BED4]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-[#4A152A]">
                     {med.medicine_name}{' '}
                     <span className="font-semibold text-[#8A2650]">({med.dosage})</span>
                   </p>
-                  <span className="rounded-full bg-[#F9C6DC] px-2.5 py-0.5 text-[10px] font-bold text-[#7C2C48]">
+                  <span className="shrink-0 rounded-full bg-[#F9C6DC] px-2.5 py-0.5 text-[10px] font-bold text-[#7C2C48]">
                     {med.is_taken_today ? 'Sudah diminum' : 'Aktif'}
                   </span>
                 </div>
