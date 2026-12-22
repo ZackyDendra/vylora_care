@@ -26,6 +26,7 @@ interface MedicationItem {
   dosage: string;
   frequency: string;
   reminder_time?: string | null;
+  reminder_times?: string[] | null;
   is_taken_today?: boolean | null;
   created_at?: string | null;
 }
@@ -70,6 +71,7 @@ interface LocalMedicationReminder {
   medicine_name?: string;
   dosage?: string;
   frequency?: string;
+  firstTime?: string;
   times?: string[];
   reminder_time?: string;
   endDate?: string;
@@ -79,23 +81,37 @@ interface LocalMedicationReminder {
 
 const MED_REMINDERS_KEY = 'vylora_medication_reminders_v1';
 const LOCAL_HISTORY_KEY = 'vylora_history_local_v1';
+const SEP = ' \u00B7 ';
 
 function normalizeTimeHHMM(raw?: string | null): string | null {
   if (!raw) return null;
   const cleaned = raw.trim().replace('.', ':');
   const match = cleaned.match(/^(\d{1,2}):(\d{2})/);
   if (!match) return null;
-  const hh = match[1].padStart(2, '0');
-  const mm = match[2].padStart(2, '0');
-  return `${hh}:${mm}`;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function parseSlots(med: MedicationItem): string[] {
+  if (Array.isArray(med.reminder_times) && med.reminder_times.length > 0) {
+    return med.reminder_times
+      .map((t) => normalizeTimeHHMM(t))
+      .filter((t): t is string => Boolean(t));
+  }
+  const raw = med.reminder_time || '';
+  return raw
+    .split(',')
+    .map((t) => normalizeTimeHHMM(t))
+    .filter((t): t is string => Boolean(t));
 }
 
 function addMinutesHHMM(hhmm: string, addMins: number): string {
-  const [hStr, mStr] = hhmm.split(':');
+  const normalized = normalizeTimeHHMM(hhmm) || '08:00';
+  const [hStr, mStr] = normalized.split(':');
   const total = (Number(hStr) * 60 + Number(mStr) + addMins + 1440) % 1440;
-  const hh = String(Math.floor(total / 60)).padStart(2, '0');
-  const mm = String(total % 60).padStart(2, '0');
-  return `${hh}:${mm}`;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 function getMedOwnerKey(medId: string): string {
@@ -129,15 +145,19 @@ function readLocalMedicationItems(): MedicationItem[] {
     if (!Array.isArray(parsed)) return [];
 
     return parsed.map((m, idx) => {
-      const times = Array.isArray(m.times) && m.times.length > 0 ? m.times : [];
-      const firstTime = normalizeTimeHHMM(times[0] ?? m.reminder_time) || '08:00';
-      const maxDose = Math.max(1, times.length || 1);
+      const slots =
+        Array.isArray(m.times) && m.times.length > 0
+          ? m.times.map((t) => normalizeTimeHHMM(t)).filter((t): t is string => Boolean(t))
+          : [normalizeTimeHHMM(m.firstTime ?? m.reminder_time) || '08:00'];
+
+      const maxDose = Math.max(1, slots.length);
       return {
         id: String(m.id ?? `local-med-${idx}`),
         medicine_name: String(m.name ?? m.medicine_name ?? 'Obat'),
         dosage: String(m.dosage ?? 'Sesuai anjuran'),
         frequency: String(m.frequency ?? `${maxDose}x sehari`),
-        reminder_time: times.length > 1 ? times.join(', ') : firstTime,
+        reminder_time: slots.join(', '),
+        reminder_times: slots,
         is_taken_today: Number(m.takenToday ?? 0) >= maxDose,
         created_at: m.createdAt ?? new Date().toISOString(),
       };
@@ -154,14 +174,17 @@ function syncMedicationsToHistoryStorage(meds: MedicationItem[]) {
     const existing = existingRaw ? (JSON.parse(existingRaw) as Array<Record<string, unknown>>) : [];
     const safeExisting = Array.isArray(existing) ? existing : [];
 
-    const medEntries = meds.map((med) => ({
-      id: `med-hist-${med.id}`,
-      category: 'medication',
-      type: 'medication',
-      title: `Jadwal Obat: ${med.medicine_name} (${med.dosage})`,
-      note: `${med.frequency}${med.reminder_time ? ` � Jam ${med.reminder_time}` : ''}`,
-      recorded_at: med.created_at ?? new Date().toISOString(),
-    }));
+    const medEntries = meds.map((med) => {
+      const slots = parseSlots(med);
+      return {
+        id: `med-hist-${med.id}`,
+        category: 'medication',
+        type: 'medication',
+        title: `Jadwal Obat: ${med.medicine_name} (${med.dosage})`,
+        note: `${med.frequency}${slots.length > 0 ? `${SEP}Jam ${slots.join(', ')}` : ''}`,
+        recorded_at: med.created_at ?? new Date().toISOString(),
+      };
+    });
 
     const byId = new Map<string, Record<string, unknown>>();
     for (const entry of medEntries) {
@@ -259,8 +282,13 @@ export default function NotificationBell() {
       const json = (await res.json()) as HistoryPayload;
       setData(json);
 
+      // Prioritaskan jadwal lokal jika baru saja di-setup agar jam tidak tertimpa stale DB
       const mergedMeds =
-        json.medications && json.medications.length > 0 ? json.medications : fallbackMeds;
+        fallbackMeds.length > 0
+          ? fallbackMeds
+          : json.medications && json.medications.length > 0
+            ? json.medications
+            : [];
       syncMedicationsToHistoryStorage(mergedMeds);
 
       const myDeviceId = getAlarmDeviceId();
@@ -282,16 +310,11 @@ export default function NotificationBell() {
           writeMedOwner(newest.id, myDeviceId);
           setActiveAlarmDeviceId(myDeviceId);
 
-          const jamText = normalizeTimeHHMM(newest.reminder_time) || newest.reminder_time || '';
-          recordActivity({
-            type: 'taken_medication',
-            title: `Jadwal Obat: ${newest.medicine_name}`,
-            detail: `${newest.dosage} � ${newest.frequency}${jamText ? ` � Jam ${jamText}` : ''}`,
-          });
-
+          const slots = parseSlots(newest);
+          const jamText = slots.join(', ');
           triggerBrowserNotification(
             'Pengingat Obat Tersimpan',
-            `${newest.medicine_name} (${newest.dosage})${jamText ? ` � Jam ${jamText}` : ''}`,
+            `${newest.medicine_name} (${newest.dosage})${jamText ? `${SEP}Jam ${jamText}` : ''}`,
             `med-setup-${newest.id}`
           );
         }
@@ -326,7 +349,11 @@ export default function NotificationBell() {
   }, [loadHistory, syncLocalState]);
 
   const effectiveMedications: MedicationItem[] =
-    data?.medications && data.medications.length > 0 ? data.medications : localMeds;
+    localMeds.length > 0
+      ? localMeds
+      : data?.medications && data.medications.length > 0
+        ? data.medications
+        : [];
 
   useEffect(() => {
     if (!alarmMed || closingAlarm) {
@@ -360,31 +387,29 @@ export default function NotificationBell() {
           continue;
         }
 
-        const candidateSlots = (med.reminder_time || '')
-          .split(',')
-          .map((s) => normalizeTimeHHMM(s))
-          .filter((s): s is string => Boolean(s));
+        const slots = parseSlots(med);
+        const snoozedSlot = snoozeMap[med.id];
+        const candidateSlots = snoozedSlot ? [snoozedSlot, ...slots] : slots;
 
-        const targetHHMM = snoozeMap[med.id] || candidateSlots[0] || null;
-        if (!targetHHMM) continue;
-
-        const slotKey = `${dayKey}-${med.id}-${targetHHMM}`;
-        if (targetHHMM === currentHHMM && !triggeredSlots.includes(slotKey)) {
-          const activeItem = { ...med, reminder_time: targetHHMM };
-          setTriggeredSlots((prev) => [...prev, slotKey]);
-          setMascotMood('alarm');
-          setClosingAlarm(false);
-          setOpen(false);
-          setAlarmMed(activeItem);
-          try {
-            window.focus();
-          } catch {}
-          triggerBrowserNotification(
-            `ALARM OBAT (${targetHHMM})`,
-            `Waktunya minum ${med.medicine_name} (${med.dosage}) � ketuk untuk membuka & mematikan alarm.`,
-            `med-alarm-${slotKey}`
-          );
-          break;
+        for (const targetHHMM of candidateSlots) {
+          const slotKey = `${dayKey}-${med.id}-${targetHHMM}`;
+          if (targetHHMM === currentHHMM && !triggeredSlots.includes(slotKey)) {
+            const activeItem = { ...med, reminder_time: targetHHMM };
+            setTriggeredSlots((prev) => [...prev, slotKey]);
+            setMascotMood('alarm');
+            setClosingAlarm(false);
+            setOpen(false);
+            setAlarmMed(activeItem);
+            try {
+              window.focus();
+            } catch {}
+            triggerBrowserNotification(
+              `ALARM OBAT (${targetHHMM})`,
+              `Waktunya minum ${med.medicine_name} (${med.dosage})`,
+              `med-alarm-${slotKey}`
+            );
+            return;
+          }
         }
       }
     };
@@ -424,7 +449,7 @@ export default function NotificationBell() {
     recordActivity({
       type: 'taken_medication',
       title: `Sudah Minum ${alarmMed.medicine_name}`,
-      detail: `${alarmMed.dosage} � Jam ${alarmMed.reminder_time || 'sekarang'}`,
+      detail: `${alarmMed.dosage}${SEP}Jam ${alarmMed.reminder_time || 'sekarang'}`,
     });
     syncLocalState();
     await fetch(`/api/medications/${encodeURIComponent(alarmMed.id)}`, {
@@ -488,7 +513,7 @@ export default function NotificationBell() {
     } catch {}
     triggerBrowserNotification(
       `ALARM OBAT (${nowHHMM})`,
-      `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) � klik Matikan untuk menghentikan.`,
+      `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage})`,
       `med-test-${Date.now()}`
     );
   };
@@ -536,14 +561,15 @@ export default function NotificationBell() {
   }[] = [];
 
   for (const med of effectiveMedications) {
-    const jamText = med.reminder_time || '-';
+    const slots = parseSlots(med);
+    const jamText = slots.length > 0 ? slots.join(', ') : med.reminder_time || '-';
     const sudahMinum = Boolean(med.is_taken_today);
 
     items.push({
       key: `med-schedule-${med.id}-${jamText}`,
       tag: sudahMinum ? 'Sudah Minum' : 'Jadwal Obat',
       title: `${med.medicine_name} (${med.dosage})`,
-      desc: `${med.frequency} � Jam ${jamText}${sudahMinum ? ' � Selesai hari ini' : ' � Aktif di Riwayat'}`,
+      desc: `${med.frequency}${SEP}Jam ${jamText}${SEP}${sudahMinum ? 'Selesai hari ini' : 'Aktif di Riwayat'}`,
       cardStyle: sudahMinum
         ? 'border-emerald-200/80 bg-emerald-50/70'
         : 'border-rose-200/80 bg-rose-50/70',
@@ -557,7 +583,7 @@ export default function NotificationBell() {
         setOpen(false);
         setAlarmMed({
           ...med,
-          reminder_time: normalizeTimeHHMM(med.reminder_time) || med.reminder_time || '08:00',
+          reminder_time: slots[0] || normalizeTimeHHMM(med.reminder_time) || '08:00',
         });
         unlockAlarmAudio().catch(() => {});
       },
@@ -573,17 +599,12 @@ export default function NotificationBell() {
         })
       : '';
 
-    let tag = 'Jadwal Obat';
-    let cardStyle = 'border-rose-200/80 bg-rose-50/70';
-    let badgeStyle = 'bg-rose-100 text-rose-800';
+    let tag = 'Sudah Minum';
+    let cardStyle = 'border-emerald-200/80 bg-emerald-50/70';
+    let badgeStyle = 'bg-emerald-100 text-emerald-800';
     let href = '/history?tab=medication';
 
-    if (act.type === 'taken_medication') {
-      tag = 'Sudah Minum';
-      cardStyle = 'border-emerald-200/80 bg-emerald-50/70';
-      badgeStyle = 'bg-emerald-100 text-emerald-800';
-      href = '/history?tab=medication';
-    } else if (act.type === 'urinary_log') {
+    if (act.type === 'urinary_log') {
       tag = 'Pantauan BAK';
       cardStyle = 'border-purple-200/80 bg-purple-50/70';
       badgeStyle = 'bg-purple-100 text-purple-800';
@@ -594,7 +615,7 @@ export default function NotificationBell() {
       key: `activity-${act.id}`,
       tag,
       title: act.title,
-      desc: `${act.detail}${timeLabel ? ` � Dicatat ${timeLabel}` : ''}`,
+      desc: `${act.detail}${timeLabel ? `${SEP}Dicatat ${timeLabel}` : ''}`,
       cardStyle,
       badgeStyle,
       href,
@@ -708,14 +729,13 @@ export default function NotificationBell() {
 
       <div className="mx-auto my-auto w-full max-w-[430px] text-center">
         <AlarmMascot3D mood={mascotMood} />
-        <p className="text-6xl font-black tracking-tight text-rose-200">
-          {alarmMed.reminder_time}
-        </p>
+        <p className="text-6xl font-black tracking-tight text-rose-200">{alarmMed.reminder_time}</p>
         <h2 className="mt-3 text-2xl font-extrabold leading-snug text-white">
           Waktunya Minum {alarmMed.medicine_name}
         </h2>
         <p className="mt-2 text-sm text-rose-100">
-          Dosis: <span className="font-bold text-white">{alarmMed.dosage}</span> �{' '}
+          Dosis: <span className="font-bold text-white">{alarmMed.dosage}</span>
+          {SEP}
           {alarmMed.frequency}
         </p>
         <p className="mx-auto mt-4 max-w-xs rounded-2xl bg-slate-950/60 px-4 py-3 text-xs font-medium text-rose-100 ring-1 ring-white/15">
