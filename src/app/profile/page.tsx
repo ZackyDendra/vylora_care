@@ -203,7 +203,7 @@ export default function ProfilePage() {
         await audio.play();
         previewTimerRef.current = window.setTimeout(() => {
           stopPreview();
-        }, 12000);
+        }, 60000);
         return;
       } catch {
         stopPreview();
@@ -213,7 +213,7 @@ export default function ProfilePage() {
     await playSynthAlarm(tone);
     previewTimerRef.current = window.setTimeout(() => {
       setPreviewing(false);
-    }, 1200);
+    }, 3000);
   };
 
   return (
