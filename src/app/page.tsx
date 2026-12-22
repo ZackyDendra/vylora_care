@@ -287,14 +287,19 @@ export default function HomePage() {
 
       {/* Ringkasan Hari Ini */}
       <div>
-        <h3 className="text-sm font-bold text-slate-900 mb-2.5">Ringkasan Hari Ini</h3>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold text-[#7C2C48]">Ringkasan Hari Ini</h3>
+          <span className="text-[11px] font-semibold text-[#B85D7A]">Target harian 🐾</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3.5 pt-4 px-3 pb-3.5 rounded-3xl bg-gradient-to-b from-[#F9C7DC] to-[#F2B2CE] border-2 border-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]">
           {/* Card Minum Air */}
-          <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-rose-100 flex flex-col justify-between gap-2.5">
+          <div className="group relative bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] p-3.5 rounded-2xl border-2 border-[#E67AA6] shadow-[0_4px_12px_-4px_rgba(156,42,92,0.35)] flex flex-col justify-between gap-2.5 transition">
+            <CatEars className="absolute -top-3 left-3 text-[#E67AA6] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:text-[#C9487C]" />
             <div>
-              <div className="flex items-center justify-between text-xs text-slate-700 mb-1.5">
-                <div className="flex items-center gap-2 font-semibold">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+              <div className="flex items-center justify-between text-xs text-[#5C1D35] mb-1.5">
+                <div className="flex items-center gap-2 font-bold">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-100 text-sky-700 ring-1 ring-sky-300/80">
                     <Droplet size={14} strokeWidth={2.5} />
                   </span>
                   <span>Minum Air</span>
@@ -303,9 +308,9 @@ export default function HomePage() {
                   type="button"
                   onClick={openWaterEditor}
                   aria-label="Edit Minum Air"
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-sky-700 hover:bg-sky-50 transition"
+                  className="p-1.5 rounded-lg text-[#9C4260] hover:text-[#5C1D35] hover:bg-[#F9C6DC]/70 transition"
                 >
-                  <Pencil size={13} strokeWidth={2.3} />
+                  <Pencil size={13} strokeWidth={2.4} />
                 </button>
               </div>
 
@@ -318,17 +323,17 @@ export default function HomePage() {
                       step={50}
                       value={waterCurrentInput}
                       onChange={(e) => setWaterCurrentInput(e.target.value)}
-                      className="w-full px-2 py-1 rounded-lg border border-sky-300 text-slate-900 font-semibold text-xs focus:outline-none"
+                      className="w-full px-2 py-1 rounded-lg border border-[#DF6898] bg-white text-slate-900 font-semibold text-xs focus:outline-none"
                       placeholder="ml"
                     />
-                    <span className="text-slate-400">/</span>
+                    <span className="text-[#9C4260]">/</span>
                     <input
                       type="number"
                       min={250}
                       step={100}
                       value={waterTargetInput}
                       onChange={(e) => setWaterTargetInput(e.target.value)}
-                      className="w-full px-2 py-1 rounded-lg border border-sky-300 text-slate-900 text-xs focus:outline-none"
+                      className="w-full px-2 py-1 rounded-lg border border-[#DF6898] bg-white text-slate-900 text-xs focus:outline-none"
                       placeholder="target"
                     />
                   </div>
@@ -336,23 +341,23 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setEditingWater(false)}
-                      className="p-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      className="p-1 rounded-md bg-white text-[#7C2C48] border border-[#E67AA6]"
                     >
                       <X size={13} strokeWidth={2.4} />
                     </button>
                     <button
                       type="button"
                       onClick={saveWaterEditor}
-                      className="p-1 rounded-md bg-sky-600 text-white hover:bg-sky-700"
+                      className="p-1 rounded-md bg-[#C9487C] text-white hover:bg-[#B83B6D]"
                     >
                       <Check size={13} strokeWidth={2.5} />
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-base font-bold text-slate-900">
+                <p className="text-base font-bold text-[#4A152A]">
                   {summary.water.current}{' '}
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-semibold text-[#9C4260]">
                     / {summary.water.target} ml
                   </span>
                 </p>
@@ -363,7 +368,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => handleQuickAddWater(250)}
-                className="w-full py-1.5 px-2.5 rounded-xl bg-sky-100 text-sky-800 text-xs font-semibold flex items-center justify-center gap-1 hover:bg-sky-200/80 active:scale-[0.98] transition"
+                className="w-full py-1.5 px-2.5 rounded-xl bg-[#F9C6DC] text-[#7C2C48] ring-1 ring-[#E06D9B]/70 text-xs font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
               >
                 <Plus size={14} strokeWidth={2.6} />
                 <span>250 ml</span>
@@ -372,11 +377,12 @@ export default function HomePage() {
           </div>
 
           {/* Card Obat */}
-          <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-rose-100 flex flex-col justify-between gap-2.5">
+          <div className="group relative bg-gradient-to-br from-[#FFF7FA] via-white to-[#FFE4EF] p-3.5 rounded-2xl border-2 border-[#E67AA6] shadow-[0_4px_12px_-4px_rgba(156,42,92,0.35)] flex flex-col justify-between gap-2.5 transition">
+            <CatEars className="absolute -top-3 right-3 text-[#E67AA6] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:text-[#C9487C]" />
             <div>
-              <div className="flex items-center justify-between text-xs text-slate-700 mb-1.5">
-                <div className="flex items-center gap-2 font-semibold">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
+              <div className="flex items-center justify-between text-xs text-[#5C1D35] mb-1.5">
+                <div className="flex items-center gap-2 font-bold">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-rose-100 text-rose-700 ring-1 ring-rose-300/80">
                     <Pill size={14} strokeWidth={2.5} />
                   </span>
                   <span>Obat</span>
@@ -385,9 +391,9 @@ export default function HomePage() {
                   type="button"
                   onClick={openMedEditor}
                   aria-label="Edit Dosis Obat"
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition"
+                  className="p-1.5 rounded-lg text-[#9C4260] hover:text-[#5C1D35] hover:bg-[#F9C6DC]/70 transition"
                 >
-                  <Pencil size={13} strokeWidth={2.3} />
+                  <Pencil size={13} strokeWidth={2.4} />
                 </button>
               </div>
 
@@ -400,17 +406,17 @@ export default function HomePage() {
                       max={99}
                       value={medTakenInput}
                       onChange={(e) => setMedTakenInput(e.target.value)}
-                      className="w-full px-2 py-1 rounded-lg border border-rose-300 text-slate-900 font-semibold text-xs focus:outline-none"
+                      className="w-full px-2 py-1 rounded-lg border border-[#DF6898] bg-white text-slate-900 font-semibold text-xs focus:outline-none"
                       placeholder="minum"
                     />
-                    <span className="text-slate-400">/</span>
+                    <span className="text-[#9C4260]">/</span>
                     <input
                       type="number"
                       min={1}
                       max={99}
                       value={medTotalInput}
                       onChange={(e) => setMedTotalInput(e.target.value)}
-                      className="w-full px-2 py-1 rounded-lg border border-rose-300 text-slate-900 text-xs focus:outline-none"
+                      className="w-full px-2 py-1 rounded-lg border border-[#DF6898] bg-white text-slate-900 text-xs focus:outline-none"
                       placeholder="total"
                     />
                   </div>
@@ -418,23 +424,23 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => setEditingMed(false)}
-                      className="p-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      className="p-1 rounded-md bg-white text-[#7C2C48] border border-[#E67AA6]"
                     >
                       <X size={13} strokeWidth={2.4} />
                     </button>
                     <button
                       type="button"
                       onClick={saveMedEditor}
-                      className="p-1 rounded-md bg-rose-600 text-white hover:bg-rose-700"
+                      className="p-1 rounded-md bg-[#C9487C] text-white hover:bg-[#B83B6D]"
                     >
                       <Check size={13} strokeWidth={2.5} />
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-base font-bold text-slate-900">
+                <p className="text-base font-bold text-[#4A152A]">
                   {summary.medication.taken}{' '}
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-semibold text-[#9C4260]">
                     / {summary.medication.total} dosis
                   </span>
                 </p>
@@ -445,7 +451,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={handleQuickAddDose}
-                className="w-full py-1.5 px-2.5 rounded-xl bg-rose-100 text-rose-800 text-xs font-semibold flex items-center justify-center gap-1 hover:bg-rose-200/80 active:scale-[0.98] transition"
+                className="w-full py-1.5 px-2.5 rounded-xl bg-[#F9C6DC] text-[#7C2C48] ring-1 ring-[#E06D9B]/70 text-xs font-bold flex items-center justify-center gap-1 hover:bg-[#F4B0CE] active:scale-[0.98] transition"
               >
                 <Plus size={14} strokeWidth={2.6} />
                 <span>Dosis</span>
