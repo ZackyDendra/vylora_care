@@ -1,11 +1,12 @@
-﻿'use client';
+'use client';
 
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { X, Volume2, AlarmClock, RotateCcw, Smartphone } from 'lucide-react';
+import { X, Volume2, AlarmClock, RotateCcw, Smartphone, CheckCircle2 } from 'lucide-react';
 import {
   getRecordedActivities,
+  recordActivity,
   ACTIVITY_EVENT_NAME,
   type RecordedActivity,
 } from '@/lib/activityLog';
@@ -63,6 +64,22 @@ interface HistoryPayload {
   womens_health_logs: WomensHealthLogItem[];
 }
 
+interface LocalMedicationReminder {
+  id?: string;
+  name?: string;
+  medicine_name?: string;
+  dosage?: string;
+  frequency?: string;
+  times?: string[];
+  reminder_time?: string;
+  endDate?: string;
+  takenToday?: number;
+  createdAt?: string;
+}
+
+const MED_REMINDERS_KEY = 'vylora_medication_reminders_v1';
+const LOCAL_HISTORY_KEY = 'vylora_history_local_v1';
+
 function normalizeTimeHHMM(raw?: string | null): string | null {
   if (!raw) return null;
   const cleaned = raw.trim().replace('.', ':');
@@ -103,6 +120,66 @@ function writeMedOwner(medId: string, deviceId: string): void {
   }
 }
 
+function readLocalMedicationItems(): MedicationItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(MED_REMINDERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LocalMedicationReminder[];
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.map((m, idx) => {
+      const times = Array.isArray(m.times) && m.times.length > 0 ? m.times : [];
+      const firstTime = normalizeTimeHHMM(times[0] ?? m.reminder_time) || '08:00';
+      const maxDose = Math.max(1, times.length || 1);
+      return {
+        id: String(m.id ?? `local-med-${idx}`),
+        medicine_name: String(m.name ?? m.medicine_name ?? 'Obat'),
+        dosage: String(m.dosage ?? 'Sesuai anjuran'),
+        frequency: String(m.frequency ?? `${maxDose}x sehari`),
+        reminder_time: times.length > 1 ? times.join(', ') : firstTime,
+        is_taken_today: Number(m.takenToday ?? 0) >= maxDose,
+        created_at: m.createdAt ?? new Date().toISOString(),
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+function syncMedicationsToHistoryStorage(meds: MedicationItem[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    const existingRaw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
+    const existing = existingRaw ? (JSON.parse(existingRaw) as Array<Record<string, unknown>>) : [];
+    const safeExisting = Array.isArray(existing) ? existing : [];
+
+    const medEntries = meds.map((med) => ({
+      id: `med-hist-${med.id}`,
+      category: 'medication',
+      type: 'medication',
+      title: `Jadwal Obat: ${med.medicine_name} (${med.dosage})`,
+      note: `${med.frequency}${med.reminder_time ? ` � Jam ${med.reminder_time}` : ''}`,
+      recorded_at: med.created_at ?? new Date().toISOString(),
+    }));
+
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const entry of medEntries) {
+      byId.set(String(entry.id), entry);
+    }
+    for (const entry of safeExisting) {
+      const key = String(entry.id ?? '');
+      if (key && !byId.has(key)) {
+        byId.set(key, entry);
+      }
+    }
+
+    window.localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(Array.from(byId.values())));
+  } catch {
+    // Abaikan error storage
+  }
+}
+
 async function ensureNotificationPermission(): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
@@ -139,6 +216,7 @@ export default function NotificationBell() {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<HistoryPayload | null>(null);
+  const [localMeds, setLocalMeds] = useState<MedicationItem[]>([]);
   const [recordedActivities, setRecordedActivities] = useState<RecordedActivity[]>([]);
   const [dismissedKeys, setDismissedKeys] = useState<string[]>([]);
   const [addingWater, setAddingWater] = useState(false);
@@ -150,36 +228,47 @@ export default function NotificationBell() {
   const [, setKnownMedIds] = useState<string[] | null>(null);
   const [boundNotice, setBoundNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    setMounted(true);
+  const syncLocalState = useCallback(() => {
+    const meds = readLocalMedicationItems();
+    setLocalMeds(meds);
+    syncMedicationsToHistoryStorage(meds);
     setRecordedActivities(getRecordedActivities());
   }, []);
 
   useEffect(() => {
-    const syncActivities = () => {
-      setRecordedActivities(getRecordedActivities());
-    };
-    window.addEventListener(ACTIVITY_EVENT_NAME, syncActivities);
-    window.addEventListener('storage', syncActivities);
+    setMounted(true);
+    syncLocalState();
+  }, [syncLocalState]);
+
+  useEffect(() => {
+    window.addEventListener(ACTIVITY_EVENT_NAME, syncLocalState);
+    window.addEventListener('storage', syncLocalState);
     return () => {
-      window.removeEventListener(ACTIVITY_EVENT_NAME, syncActivities);
-      window.removeEventListener('storage', syncActivities);
+      window.removeEventListener(ACTIVITY_EVENT_NAME, syncLocalState);
+      window.removeEventListener('storage', syncLocalState);
     };
-  }, []);
+  }, [syncLocalState]);
 
   const loadHistory = useCallback(async () => {
+    const fallbackMeds = readLocalMedicationItems();
+    setLocalMeds(fallbackMeds);
+
     try {
       const res = await fetch(`/api/history?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const json = (await res.json()) as HistoryPayload;
       setData(json);
 
+      const mergedMeds =
+        json.medications && json.medications.length > 0 ? json.medications : fallbackMeds;
+      syncMedicationsToHistoryStorage(mergedMeds);
+
       const myDeviceId = getAlarmDeviceId();
-      const currentIds = (json.medications || []).map((m) => m.id);
+      const currentIds = mergedMeds.map((m) => m.id);
 
       setKnownMedIds((prev) => {
         if (prev === null) {
-          for (const med of json.medications || []) {
+          for (const med of mergedMeds) {
             if (!readMedOwner(med.id) && !getActiveAlarmDeviceId()) {
               writeMedOwner(med.id, myDeviceId);
             }
@@ -187,34 +276,42 @@ export default function NotificationBell() {
           return currentIds;
         }
 
-        const newlyAdded = (json.medications || []).filter((m) => !prev.includes(m.id));
+        const newlyAdded = mergedMeds.filter((m) => !prev.includes(m.id));
         if (newlyAdded.length > 0) {
           const newest = newlyAdded[0];
           writeMedOwner(newest.id, myDeviceId);
           setActiveAlarmDeviceId(myDeviceId);
 
           const jamText = normalizeTimeHHMM(newest.reminder_time) || newest.reminder_time || '';
+          recordActivity({
+            type: 'taken_medication',
+            title: `Jadwal Obat: ${newest.medicine_name}`,
+            detail: `${newest.dosage} � ${newest.frequency}${jamText ? ` � Jam ${jamText}` : ''}`,
+          });
+
           triggerBrowserNotification(
             'Pengingat Obat Tersimpan',
-            `${newest.medicine_name} (${newest.dosage})${jamText ? ` • Jam ${jamText}` : ''}`,
+            `${newest.medicine_name} (${newest.dosage})${jamText ? ` � Jam ${jamText}` : ''}`,
             `med-setup-${newest.id}`
           );
         }
         return currentIds;
       });
     } catch {
-      // Abaikan error jaringan sementara
+      syncMedicationsToHistoryStorage(fallbackMeds);
     }
   }, []);
 
   useEffect(() => {
-    loadHistory();
-    const timer = setInterval(loadHistory, 10000);
+    void loadHistory();
+    const timer = setInterval(() => {
+      void loadHistory();
+    }, 10000);
 
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
-        loadHistory();
-        setRecordedActivities(getRecordedActivities());
+        void loadHistory();
+        syncLocalState();
       }
     };
 
@@ -226,7 +323,10 @@ export default function NotificationBell() {
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
-  }, [loadHistory]);
+  }, [loadHistory, syncLocalState]);
+
+  const effectiveMedications: MedicationItem[] =
+    data?.medications && data.medications.length > 0 ? data.medications : localMeds;
 
   useEffect(() => {
     if (!alarmMed || closingAlarm) {
@@ -241,7 +341,7 @@ export default function NotificationBell() {
   }, [alarmMed, closingAlarm]);
 
   useEffect(() => {
-    if (!data?.medications?.length) return;
+    if (!effectiveMedications.length) return;
 
     const myDeviceId = getAlarmDeviceId();
 
@@ -252,7 +352,7 @@ export default function NotificationBell() {
       const currentHHMM = `${hh}:${mm}`;
       const dayKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 
-      for (const med of data.medications) {
+      for (const med of effectiveMedications) {
         if (med.is_taken_today) continue;
 
         const ownerDeviceId = readMedOwner(med.id) || getActiveAlarmDeviceId();
@@ -260,7 +360,12 @@ export default function NotificationBell() {
           continue;
         }
 
-        const targetHHMM = snoozeMap[med.id] || normalizeTimeHHMM(med.reminder_time);
+        const candidateSlots = (med.reminder_time || '')
+          .split(',')
+          .map((s) => normalizeTimeHHMM(s))
+          .filter((s): s is string => Boolean(s));
+
+        const targetHHMM = snoozeMap[med.id] || candidateSlots[0] || null;
         if (!targetHHMM) continue;
 
         const slotKey = `${dayKey}-${med.id}-${targetHHMM}`;
@@ -276,7 +381,7 @@ export default function NotificationBell() {
           } catch {}
           triggerBrowserNotification(
             `ALARM OBAT (${targetHHMM})`,
-            `Waktunya minum ${med.medicine_name} (${med.dosage}) — ketuk untuk membuka & mematikan alarm.`,
+            `Waktunya minum ${med.medicine_name} (${med.dosage}) � ketuk untuk membuka & mematikan alarm.`,
             `med-alarm-${slotKey}`
           );
           break;
@@ -287,7 +392,7 @@ export default function NotificationBell() {
     checkSchedule();
     const alarmTimer = setInterval(checkSchedule, 1200);
     return () => clearInterval(alarmTimer);
-  }, [data, snoozeMap, triggeredSlots]);
+  }, [effectiveMedications, snoozeMap, triggeredSlots]);
 
   const handleBindAlarmToThisDevice = async () => {
     await unlockAlarmAudio();
@@ -295,7 +400,7 @@ export default function NotificationBell() {
     const myDeviceId = getAlarmDeviceId();
     setActiveAlarmDeviceId(myDeviceId);
 
-    for (const med of data?.medications || []) {
+    for (const med of effectiveMedications) {
       writeMedOwner(med.id, myDeviceId);
     }
 
@@ -314,10 +419,28 @@ export default function NotificationBell() {
     }, 650);
   };
 
+  const handleMarkTakenFromAlarm = async () => {
+    if (!alarmMed) return;
+    recordActivity({
+      type: 'taken_medication',
+      title: `Sudah Minum ${alarmMed.medicine_name}`,
+      detail: `${alarmMed.dosage} � Jam ${alarmMed.reminder_time || 'sekarang'}`,
+    });
+    syncLocalState();
+    await fetch(`/api/medications/${encodeURIComponent(alarmMed.id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_taken_today: true }),
+    }).catch(() => {});
+    handleStopAlarm();
+    void loadHistory();
+  };
+
   const handleSnoozeAlarm = () => {
     if (!alarmMed) return;
     unlockAlarmAudio().catch(() => {});
-    const baseTime = normalizeTimeHHMM(alarmMed.reminder_time) || new Date().toTimeString().slice(0, 5);
+    const baseTime =
+      normalizeTimeHHMM(alarmMed.reminder_time) || new Date().toTimeString().slice(0, 5);
     const nextTime = addMinutesHHMM(baseTime, 5);
     setSnoozeMap((prev) => ({ ...prev, [alarmMed.id]: nextTime }));
     stopAlarmLoop();
@@ -341,13 +464,13 @@ export default function NotificationBell() {
 
     const myDeviceId = getAlarmDeviceId();
     setActiveAlarmDeviceId(myDeviceId);
-    if (data?.medications?.[0]?.id) {
-      writeMedOwner(data.medications[0].id, myDeviceId);
+    if (effectiveMedications[0]?.id) {
+      writeMedOwner(effectiveMedications[0].id, myDeviceId);
     }
 
     const nowHHMM = new Date().toTimeString().slice(0, 5);
-    const sampleMed: MedicationItem = data?.medications?.[0]
-      ? { ...data.medications[0], reminder_time: nowHHMM }
+    const sampleMed: MedicationItem = effectiveMedications[0]
+      ? { ...effectiveMedications[0], reminder_time: nowHHMM }
       : {
           id: 'test-alarm',
           medicine_name: 'Amoxicillin',
@@ -365,7 +488,7 @@ export default function NotificationBell() {
     } catch {}
     triggerBrowserNotification(
       `ALARM OBAT (${nowHHMM})`,
-      `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) — klik Matikan untuk menghentikan.`,
+      `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) � klik Matikan untuk menghentikan.`,
       `med-test-${Date.now()}`
     );
   };
@@ -375,7 +498,8 @@ export default function NotificationBell() {
     e.stopPropagation();
     await unlockAlarmAudio();
     await ensureNotificationPermission();
-    setRecordedActivities(getRecordedActivities());
+    syncLocalState();
+    void loadHistory();
     setOpen((prev) => !prev);
   };
 
@@ -411,6 +535,36 @@ export default function NotificationBell() {
     href?: string;
   }[] = [];
 
+  for (const med of effectiveMedications) {
+    const jamText = med.reminder_time || '-';
+    const sudahMinum = Boolean(med.is_taken_today);
+
+    items.push({
+      key: `med-schedule-${med.id}-${jamText}`,
+      tag: sudahMinum ? 'Sudah Minum' : 'Jadwal Obat',
+      title: `${med.medicine_name} (${med.dosage})`,
+      desc: `${med.frequency} � Jam ${jamText}${sudahMinum ? ' � Selesai hari ini' : ' � Aktif di Riwayat'}`,
+      cardStyle: sudahMinum
+        ? 'border-emerald-200/80 bg-emerald-50/70'
+        : 'border-rose-200/80 bg-rose-50/70',
+      badgeStyle: sudahMinum
+        ? 'bg-emerald-100 text-emerald-800'
+        : 'bg-rose-100 text-rose-800',
+      actionLabel: 'Tes Alarm',
+      onAction: () => {
+        setMascotMood('alarm');
+        setClosingAlarm(false);
+        setOpen(false);
+        setAlarmMed({
+          ...med,
+          reminder_time: normalizeTimeHHMM(med.reminder_time) || med.reminder_time || '08:00',
+        });
+        unlockAlarmAudio().catch(() => {});
+      },
+      href: '/history?tab=medication',
+    });
+  }
+
   for (const act of recordedActivities) {
     const timeLabel = act.timestamp
       ? new Date(act.timestamp).toLocaleTimeString('id-ID', {
@@ -440,7 +594,7 @@ export default function NotificationBell() {
       key: `activity-${act.id}`,
       tag,
       title: act.title,
-      desc: `${act.detail}${timeLabel ? ` • Dicatat ${timeLabel}` : ''}`,
+      desc: `${act.detail}${timeLabel ? ` � Dicatat ${timeLabel}` : ''}`,
       cardStyle,
       badgeStyle,
       href,
@@ -471,7 +625,7 @@ export default function NotificationBell() {
         cardStyle: 'border-sky-200/80 bg-sky-50/70',
         badgeStyle: 'bg-sky-100 text-sky-800',
         actionLabel: addingWater ? 'Menyimpan...' : '+250 ml Air',
-        onAction: () => handleQuickWater(250),
+        onAction: () => void handleQuickWater(250),
         href: '/history?tab=water',
       });
     }
@@ -561,7 +715,7 @@ export default function NotificationBell() {
           Waktunya Minum {alarmMed.medicine_name}
         </h2>
         <p className="mt-2 text-sm text-rose-100">
-          Dosis: <span className="font-bold text-white">{alarmMed.dosage}</span> •{' '}
+          Dosis: <span className="font-bold text-white">{alarmMed.dosage}</span> �{' '}
           {alarmMed.frequency}
         </p>
         <p className="mx-auto mt-4 max-w-xs rounded-2xl bg-slate-950/60 px-4 py-3 text-xs font-medium text-rose-100 ring-1 ring-white/15">
@@ -574,8 +728,18 @@ export default function NotificationBell() {
         <button
           type="button"
           disabled={closingAlarm}
+          onClick={() => void handleMarkTakenFromAlarm()}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 py-3.5 text-sm font-black text-emerald-950 shadow-xl transition hover:bg-emerald-300 active:scale-[0.99] disabled:opacity-70"
+        >
+          <CheckCircle2 size={17} />
+          Sudah Minum & Catat Riwayat
+        </button>
+
+        <button
+          type="button"
+          disabled={closingAlarm}
           onClick={handleStopAlarm}
-          className="w-full rounded-2xl bg-white py-4 text-sm font-black text-rose-950 shadow-xl transition hover:bg-rose-50 active:scale-[0.99] disabled:opacity-70"
+          className="w-full rounded-2xl bg-white py-3.5 text-sm font-black text-rose-950 shadow-xl transition hover:bg-rose-50 active:scale-[0.99] disabled:opacity-70"
         >
           Matikan Alarm
         </button>
@@ -612,7 +776,7 @@ export default function NotificationBell() {
     <div className="relative z-30 pointer-events-auto">
       <button
         type="button"
-        onClick={handleBellClick}
+        onClick={(e) => void handleBellClick(e)}
         aria-label="Pemberitahuan"
         className="relative z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-2xl border border-rose-200/80 bg-white shadow-sm transition hover:bg-rose-50 active:scale-95"
       >
@@ -642,20 +806,17 @@ export default function NotificationBell() {
             strokeWidth="2.1"
             strokeLinecap="round"
           />
-          <path
-            d="M14.8 27.2a3.4 3.4 0 0 0 6.4 0h-6.4Z"
-            fill="#B45309"
-          />
+          <path d="M14.8 27.2a3.4 3.4 0 0 0 6.4 0h-6.4Z" fill="#B45309" />
         </svg>
         {hasBadge && (
-          <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-[#EF4444] ring-2 ring-white shadow-xs" />
+          <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-[#EF4444] shadow-xs ring-2 ring-white" />
         )}
       </button>
 
       {mounted && alarmModal ? createPortal(alarmModal, document.body) : null}
 
       {open && !alarmMed && (
-        <div className="fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-2xl backdrop-blur-sm sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+        <div className="fixed inset-x-4 top-16 z-50 mx-auto max-w-sm rounded-3xl border border-rose-100 bg-white/95 p-4 shadow-2xl backdrop-blur-sm sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-80">
           <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div>
               <h2 className="text-xs font-bold text-slate-800">Aktivitas Tercatat</h2>
@@ -666,7 +827,7 @@ export default function NotificationBell() {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleTestAlarm}
+                onClick={() => void handleTestAlarm()}
                 className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100"
               >
                 Tes Alarm
@@ -688,7 +849,7 @@ export default function NotificationBell() {
             </span>
             <button
               type="button"
-              onClick={handleBindAlarmToThisDevice}
+              onClick={() => void handleBindAlarmToThisDevice()}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
             >
               <Smartphone size={12} />
