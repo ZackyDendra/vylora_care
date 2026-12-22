@@ -148,7 +148,7 @@ export default function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center">
       <nav
         aria-label="Navigasi utama"
-        className="pointer-events-auto w-full max-w-[430px] rounded-t-3xl border-t-2 border-x-2 border-[#E67AA6] bg-white/95 px-3 pt-3 pb-2 shadow-[0_-6px_20px_-8px_rgba(156,42,92,0.28)] backdrop-blur"
+        className="pointer-events-auto w-full max-w-[430px] border-t-2 border-[#E67AA6] bg-[#FFF9FB]/95 px-3 pt-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_18px_-10px_rgba(156,42,92,0.25)] backdrop-blur"
       >
         <div className="grid grid-cols-4 gap-1">
           {NAV_ITEMS.map(({ href, label, key }) => {
@@ -158,20 +158,20 @@ export default function BottomNav() {
               <Link
                 key={href}
                 href={href}
-                className="group flex flex-col items-center gap-1 py-0.5"
+                className="group flex flex-col items-center gap-1"
               >
                 <span
                   className={`relative flex h-10 w-10 items-center justify-center rounded-2xl transition ${
                     isActive
-                      ? 'bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] ring-2 ring-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_10px_-3px_rgba(156,42,92,0.4)]'
-                      : 'bg-gradient-to-b from-white to-[#F1F5F9] ring-1 ring-[#E2E8F0] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] group-hover:from-[#FFF7FA] group-hover:to-[#FCE7F3]'
+                      ? 'bg-gradient-to-b from-[#FFE4EF] to-[#F9C6DC] ring-2 ring-[#DF6898] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_10px_-3px_rgba(156,42,92,0.38)]'
+                      : 'bg-gradient-to-b from-white to-[#F1F5F9] ring-1 ring-[#E2E8F0] group-hover:from-[#FFF7FA] group-hover:to-[#FCE7F3]'
                   }`}
                 >
                   {isActive && (
                     <svg
                       viewBox="0 0 40 10"
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-1.5 h-2 w-7 text-[#DF6898]"
+                      className="pointer-events-none absolute -top-2 h-2.5 w-7 text-[#DF6898]"
                     >
                       <path d="M4 9 L9 1 L15 9 Z M25 9 L31 1 L36 9 Z" fill="currentColor" />
                     </svg>
