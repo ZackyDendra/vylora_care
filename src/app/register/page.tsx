@@ -1,231 +1,393 @@
 'use client';
-import { useState } from 'react';
+
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Flower2, User, Mail, Lock, Droplet, UserPlus, Sparkles } from 'lucide-react';
+import {
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Droplets,
+  UserPlus,
+  Sparkles,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
+import { unlockAlarmAudio } from '@/lib/alarmSound';
+
+const CUTE_FONT_STYLE = {
+  fontFamily:
+    'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
+} as const;
+
+const DISPOSABLE_OR_TYPO_DOMAINS = new Set([
+  'gmial.com',
+  'gamil.com',
+  'gnail.com',
+  'gmai.com',
+  'yaho.com',
+  'yahooo.com',
+  'hotmial.com',
+  'outlok.com',
+  'mailinator.com',
+  'tempmail.com',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'yopmail.com',
+  'sharklasers.com',
+  'trashmail.com',
+  'example.com',
+  'test.com',
+]);
+
+function validateEmailStrict(rawEmail: string): string | null {
+  const email = rawEmail.trim().toLowerCase();
+  if (!email) return 'Email wajib diisi.';
+
+  const emailRegex = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
+  if (!emailRegex.test(email)) {
+    return 'Format email tidak valid (contoh: nama@gmail.com).';
+  }
+
+  const [localPart, domain] = email.split('@');
+  if (!localPart || localPart.length < 2 || localPart.startsWith('.') || localPart.endsWith('.')) {
+    return 'Bagian nama pada email terlalu pendek atau tidak valid.';
+  }
+
+  const domainParts = domain.split('.');
+  const tld = domainParts[domainParts.length - 1] || '';
+  if (tld.length < 2) {
+    return 'Ekstensi domain email tidak valid.';
+  }
+
+  if (DISPOSABLE_OR_TYPO_DOMAINS.has(domain)) {
+    return `Domain "${domain}" tidak diizinkan. Gunakan email aktif yang valid.`;
+  }
+
+  return null;
+}
+
+function validatePasswordStrict(password: string): string | null {
+  if (password.length < 8) {
+    return 'Password minimal 8 karakter.';
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return 'Password harus mengandung kombinasi huruf dan angka.';
+  }
+  return null;
+}
+
+function BrandBadge3D() {
+  return (
+    <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-[28px] border border-[#E67AA6] bg-gradient-to-b from-[#FFF9FC] via-[#FFDCEB] to-[#F3A8C8] shadow-[inset_0_3px_6px_rgba(255,255,255,0.95),0_8px_0_#C85A89,0_14px_24px_rgba(138,38,80,0.22)]">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-b from-[#FF8BB8] to-[#C9487C] text-white shadow-[inset_0_2px_3px_rgba(255,255,255,0.55),0_3px_0_#8F2652]">
+        <Sparkles size={22} strokeWidth={2.4} />
+      </div>
+      <span
+        aria-hidden="true"
+        className="absolute -top-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-200 to-amber-400 text-[12px] shadow-[0_3px_0_#B45309]"
+      >
+        ✦
+      </span>
+    </div>
+  );
+}
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    daily_water_target: 2000,
-  });
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [waterTarget, setWaterTarget] = useState('2000');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
+    if (submitting) return;
 
-    if (form.password.length < 6) {
-      setError('Password minimal 6 karakter.');
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const trimmedName = fullName.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const parsedWater = Number(waterTarget);
+
+    if (trimmedName.length < 2) {
+      setErrorMsg('Nama lengkap minimal 2 karakter.');
       return;
     }
 
-    setLoading(true);
+    const emailErr = validateEmailStrict(normalizedEmail);
+    if (emailErr) {
+      setErrorMsg(emailErr);
+      return;
+    }
+
+    const passErr = validatePasswordStrict(password);
+    if (passErr) {
+      setErrorMsg(passErr);
+      return;
+    }
+
+    if (!Number.isFinite(parsedWater) || parsedWater < 500 || parsedWater > 6000) {
+      setErrorMsg('Target minum harian harus antara 500 ml sampai 6000 ml.');
+      return;
+    }
+
+    setSubmitting(true);
+    void unlockAlarmAudio();
+
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          full_name: trimmedName,
+          email: normalizedEmail,
+          password,
+          daily_water_target_ml: Math.round(parsedWater),
+        }),
       });
 
-      const data = await res.json();
+      const data = (await res.json().catch(() => null)) as
+        | { error?: string; message?: string }
+        | null;
+
       if (!res.ok) {
-        setError(data.error || 'Gagal mendaftar.');
-        setLoading(false);
+        setErrorMsg(data?.error || data?.message || 'Pendaftaran gagal. Coba periksa data kamu.');
         return;
       }
 
-      router.push('/');
-      router.refresh();
+      setSuccessMsg(
+        data?.message || 'Akun berhasil dibuat! Mengarahkan ke halaman masuk...'
+      );
+      window.setTimeout(() => {
+        router.replace('/login');
+        router.refresh();
+      }, 900);
     } catch {
-      setError('Terjadi kesalahan jaringan.');
-      setLoading(false);
+      setErrorMsg('Koneksi bermasalah. Coba lagi beberapa saat.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden p-6 flex flex-col justify-center bg-gradient-to-b from-[#FFE6EF] via-[#FDF2F8] to-[#EFE7FA]">
-      {/* Dekorasi 3D Ambient Blobs */}
+    <div
+      style={CUTE_FONT_STYLE}
+      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#FCE4EE] via-[#F9EEF6] to-[#EDE7FA] px-4 py-8"
+    >
+      {/* Ornamen 3D lembut di latar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full bg-gradient-to-br from-pink-200 via-rose-200 to-rose-300/70"
-        style={{
-          boxShadow:
-            'inset -8px -8px 18px rgba(184, 93, 122, 0.25), inset 8px 8px 16px rgba(255, 255, 255, 0.9), 0 14px 28px rgba(184, 93, 122, 0.14)',
-        }}
+        className="pointer-events-none absolute -top-12 -right-10 h-40 w-40 rounded-full bg-gradient-to-br from-[#FFD3E6] to-[#E697B9] opacity-75 shadow-[inset_-10px_-10px_24px_rgba(163,56,102,0.28)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-32 -left-8 w-24 h-24 rounded-full bg-gradient-to-br from-purple-100 via-fuchsia-100 to-pink-200/80"
-        style={{
-          boxShadow:
-            'inset -6px -6px 14px rgba(139, 92, 246, 0.18), inset 6px 6px 14px rgba(255, 255, 255, 0.95), 0 12px 24px rgba(139, 92, 246, 0.12)',
-        }}
+        className="pointer-events-none absolute top-28 -left-12 h-28 w-28 rounded-full bg-gradient-to-br from-[#FFF4FA] to-[#D8C7F5] opacity-80 shadow-[inset_-8px_-8px_18px_rgba(109,83,168,0.22)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-14 right-6 h-36 w-36 rounded-full bg-gradient-to-tl from-[#F3A8C8] to-[#FFF5F9] opacity-65"
       />
 
-      {/* Hero 3D Clay Flower */}
-      <div className="relative z-10 flex flex-col items-center text-center space-y-2 mb-5">
-        <div className="relative animate-flower-bloom">
-          <div
-            className="w-16 h-16 rounded-[24px] bg-gradient-to-br from-[#FFBFD4] via-[#F59AB8] to-[#D46A8E] flex items-center justify-center text-white"
-            style={{
-              boxShadow:
-                'inset -5px -6px 12px rgba(138, 44, 77, 0.35), inset 5px 5px 10px rgba(255, 255, 255, 0.75), 0 14px 24px rgba(184, 93, 122, 0.28)',
-            }}
-          >
-            <Flower2 size={32} className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.15)]" />
-          </div>
-          <div
-            className="w-7 h-7 rounded-xl bg-gradient-to-br from-amber-100 to-amber-300 text-amber-600 flex items-center justify-center absolute -top-2 -right-2 rotate-12"
-            style={{
-              boxShadow:
-                'inset -2px -3px 5px rgba(217, 119, 6, 0.25), inset 2px 2px 4px rgba(255, 255, 255, 0.9), 0 6px 12px rgba(245, 158, 11, 0.25)',
-            }}
-          >
-            <Sparkles size={13} />
+      <main className="relative z-10 w-full max-w-[420px] space-y-5">
+        {/* Header 3D */}
+        <div className="space-y-2.5 text-center">
+          <BrandBadge3D />
+          <div className="pt-1">
+            <span className="inline-flex items-center rounded-full border border-[#E6A2BE] bg-white/85 px-3 py-0.5 text-[10px] font-bold tracking-wider text-[#9E2F5B] uppercase shadow-[0_2px_0_#E6A2BE]">
+              Vylora Care • Daftar Akun
+            </span>
+            <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-[#4A152A]">
+              Buat Akun Baru
+            </h1>
+            <p className="mt-1 text-xs font-medium text-[#7C2C48]">
+              Mulai catat jadwal obat, hidrasi, dan kesehatanmu secara personal
+            </p>
           </div>
         </div>
 
-        <div>
-          <span className="inline-block px-3 py-0.5 rounded-full bg-white/80 text-[#9C4260] text-[10px] font-bold tracking-wide shadow-sm mb-1">
-            VYLORA CARE • DAFTAR AKUN
-          </span>
-          <h1 className="text-xl font-extrabold text-[#8A3652] tracking-tight">
-            Buat Akun Baru
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Mulai catat kesehatan harianmu secara personal
-          </p>
-        </div>
-      </div>
-
-      {/* Form Registrasi 3D Clay */}
-      <form
-        onSubmit={handleRegister}
-        className="relative z-10 bg-white/85 backdrop-blur-md rounded-[32px] p-5 border border-white/90 space-y-3.5"
-        style={{
-          boxShadow:
-            'inset -4px -6px 14px rgba(244, 182, 204, 0.22), inset 4px 6px 14px rgba(255, 255, 255, 0.95), 0 20px 36px rgba(156, 66, 96, 0.12)',
-        }}
-      >
-        {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-600 text-xs p-3 rounded-2xl font-medium">
-            {error}
-          </div>
-        )}
-
-        <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1 ml-1">
-            Nama Lengkap
-          </label>
-          <div className="relative">
-            <User
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#B85D7A]"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Contoh: Emiliana Syahira"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-2xl bg-[#FDF7FA] border border-pink-100 text-slate-700 placeholder:text-gray-400 focus:outline-none focus:border-[#B85D7A] focus:bg-white transition"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1 ml-1">
-            Email
-          </label>
-          <div className="relative">
-            <Mail
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#B85D7A]"
-            />
-            <input
-              type="email"
-              required
-              placeholder="nama@email.com"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-2xl bg-[#FDF7FA] border border-pink-100 text-slate-700 placeholder:text-gray-400 focus:outline-none focus:border-[#B85D7A] focus:bg-white transition"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1 ml-1">
-            Password
-          </label>
-          <div className="relative">
-            <Lock
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#B85D7A]"
-            />
-            <input
-              type="password"
-              required
-              placeholder="Minimal 6 karakter"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-2xl bg-[#FDF7FA] border border-pink-100 text-slate-700 placeholder:text-gray-400 focus:outline-none focus:border-[#B85D7A] focus:bg-white transition"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-bold text-slate-700 block mb-1 ml-1">
-            Target Minum Harian (ml)
-          </label>
-          <div className="relative">
-            <Droplet
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-400"
-            />
-            <input
-              type="number"
-              min={500}
-              max={5000}
-              step={100}
-              value={form.daily_water_target}
-              onChange={(e) =>
-                setForm({ ...form, daily_water_target: Number(e.target.value) })
-              }
-              className="w-full text-xs pl-10 pr-3.5 py-2.5 rounded-2xl bg-[#FDF7FA] border border-pink-100 text-slate-700 focus:outline-none focus:border-[#B85D7A] focus:bg-white transition"
-            />
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#CF6B8B] to-[#B04F6E] text-white font-bold text-sm flex items-center justify-center gap-2 transition-all duration-150 active:translate-y-[3px] disabled:opacity-60"
-          style={{
-            boxShadow:
-              'inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 6px 0 #8A3652, 0 12px 20px rgba(176, 79, 110, 0.3)',
-          }}
+        {/* Kartu Form 3D */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-3.5 rounded-[30px] border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFEAF3] p-5 shadow-[inset_0_2px_0_rgba(255,255,255,0.95),0_7px_0_#D978A2,0_18px_32px_rgba(138,38,80,0.14)]"
         >
-          <UserPlus size={17} />
-          {loading ? 'Mendaftarkan...' : 'Daftar Akun'}
-        </button>
-      </form>
+          {/* Nama Lengkap */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-name"
+              className="block pl-1 text-xs font-bold text-[#5C1D35]"
+            >
+              Nama Lengkap
+            </label>
+            <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
+              <User size={17} className="pointer-events-none ml-3.5 shrink-0 text-[#B83B6D]" />
+              <input
+                id="register-name"
+                name="full_name"
+                type="text"
+                autoComplete="name"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Contoh: Emiliana Syahira"
+                className="w-full rounded-2xl bg-transparent px-3 py-3 text-sm font-medium text-[#3B1022] placeholder:text-[#B9859B] focus:outline-none"
+              />
+            </div>
+          </div>
 
-      <div className="relative z-10 text-center mt-4">
-        <p className="text-xs text-slate-500">
-          Sudah punya akun VYLORA CARE?{' '}
+          {/* Email */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-email"
+              className="block pl-1 text-xs font-bold text-[#5C1D35]"
+            >
+              Email Aktif
+            </label>
+            <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
+              <Mail size={17} className="pointer-events-none ml-3.5 shrink-0 text-[#B83B6D]" />
+              <input
+                id="register-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@gmail.com"
+                className="w-full rounded-2xl bg-transparent px-3 py-3 text-sm font-medium text-[#3B1022] placeholder:text-[#B9859B] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Password */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-password"
+              className="block pl-1 text-xs font-bold text-[#5C1D35]"
+            >
+              Password
+            </label>
+            <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
+              <Lock size={17} className="pointer-events-none ml-3.5 shrink-0 text-[#B83B6D]" />
+              <input
+                id="register-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min. 8 karakter (huruf & angka)"
+                className="w-full rounded-2xl bg-transparent px-3 py-3 text-sm font-medium text-[#3B1022] placeholder:text-[#B9859B] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+                className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#8A2650] transition hover:bg-[#FFE4EF] active:scale-95"
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </div>
+
+          {/* Target Minum Harian */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <label
+                htmlFor="register-water"
+                className="text-xs font-bold text-[#5C1D35]"
+              >
+                Target Minum Harian (ml)
+              </label>
+              <div className="flex items-center gap-1">
+                {[1500, 2000, 2500].map((preset) => {
+                  const active = waterTarget === String(preset);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setWaterTarget(String(preset))}
+                      className={`cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                        active
+                          ? 'bg-[#C9487C] text-white'
+                          : 'bg-[#FFE4EF] text-[#8A2650] hover:bg-[#FFD2E5]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="relative flex items-center rounded-2xl border border-[#E49AB9] bg-white shadow-[inset_0_2px_4px_rgba(138,38,80,0.08),0_3px_0_#F2BED4] transition focus-within:border-[#C9487C] focus-within:ring-2 focus-within:ring-[#F5A9C8]/60">
+              <Droplets size={17} className="pointer-events-none ml-3.5 shrink-0 text-sky-600" />
+              <input
+                id="register-water"
+                name="daily_water_target_ml"
+                type="number"
+                min={500}
+                max={6000}
+                step={50}
+                value={waterTarget}
+                onChange={(e) => setWaterTarget(e.target.value)}
+                className="w-full rounded-2xl bg-transparent px-3 py-3 text-sm font-medium text-[#3B1022] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Notifikasi Error / Sukses */}
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
+            >
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-600" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
+            >
+              <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {/* Tombol Daftar 3D */}
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#A83262] bg-gradient-to-b from-[#F073A4] via-[#D95388] to-[#B83B6D] py-3.5 text-sm font-bold text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_5px_0_#88224B,0_10px_18px_rgba(136,34,75,0.28)] transition hover:brightness-105 active:translate-y-1 active:shadow-[inset_0_2px_0_rgba(255,255,255,0.35),0_1px_0_#88224B] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <UserPlus size={17} strokeWidth={2.4} />
+            <span>{submitting ? 'Mendaftarkan...' : 'Daftar Akun'}</span>
+          </button>
+        </form>
+
+        {/* Footer Masuk */}
+        <p className="text-center text-xs font-semibold text-[#6E2240]">
+          Sudah punya akun Vylora Care?{' '}
           <Link
             href="/login"
-            className="font-extrabold text-[#9C4260] underline decoration-pink-300 underline-offset-4 hover:text-[#7A2D47]"
+            className="inline-block rounded-lg px-1.5 py-0.5 font-bold text-[#B83B6D] underline decoration-[#E67AA6] decoration-2 underline-offset-4 transition hover:bg-white/70 hover:text-[#8A2650]"
           >
             Masuk di sini
           </Link>
         </p>
-      </div>
+      </main>
     </div>
   );
 }
