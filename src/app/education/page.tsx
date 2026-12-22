@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ChevronRight, X, Sparkles } from 'lucide-react';
+import { ArrowLeft, ChevronRight, X, Sparkles, PlayCircle } from 'lucide-react';
 
 type Category = 'Semua' | 'ISK' | 'Keputihan' | 'Pencegahan';
 type EduIconKey = 'book' | 'heart' | 'alert' | 'shield' | 'pill' | 'flower';
@@ -15,6 +15,7 @@ interface EducationArticle {
   icon: EduIconKey;
   badgeClass: string;
   points: string[];
+  youtubeUrl?: string;
 }
 
 const CUTE_FONT_STYLE = {
@@ -91,6 +92,27 @@ const ARTICLES: EducationArticle[] = [
     ],
   },
 ];
+
+function getYouTubeEmbedUrl(url?: string): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes('youtu.be')) {
+      const id = parsed.pathname.replace('/', '').trim();
+      return id ? `https://www.youtube.com/embed/${id}` : null;
+    }
+    if (parsed.hostname.includes('youtube.com')) {
+      if (parsed.pathname.startsWith('/embed/')) return url;
+      const v = parsed.searchParams.get('v');
+      if (v) return `https://www.youtube.com/embed/${v}`;
+      const shortsMatch = parsed.pathname.match(/\/shorts\/([^/?]+)/);
+      if (shortsMatch?.[1]) return `https://www.youtube.com/embed/${shortsMatch[1]}`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function CatFace3D({
   className = '',
@@ -303,6 +325,8 @@ export default function EducationPage() {
     return ARTICLES.filter((item) => item.category === selectedCategory);
   }, [selectedCategory]);
 
+  const activeEmbedUrl = getYouTubeEmbedUrl(activeArticle?.youtubeUrl);
+
   return (
     <div style={CUTE_FONT_STYLE} className="min-h-[calc(100dvh-74px)] px-4 pt-3.5 pb-24 space-y-3.5">
       {/* Header */}
@@ -347,7 +371,7 @@ export default function EducationPage() {
         })}
       </div>
 
-      {/* Grid 2 Kolom Full 3D (tanpa bingkai pink luar) */}
+      {/* Grid 2 Kolom Full 3D */}
       <div className="grid grid-cols-2 gap-3">
         {filteredArticles.map((item) => (
           <button
@@ -377,21 +401,24 @@ export default function EducationPage() {
             </div>
 
             <div className="mt-3 flex items-center justify-between border-t border-[#F4C2D7]/70 pt-2 text-[11px] font-bold text-[#B83B6D]">
-              <span>Baca</span>
+              <span className="inline-flex items-center gap-1">
+                {item.youtubeUrl && <PlayCircle size={13} />}
+                Baca
+              </span>
               <ChevronRight size={14} strokeWidth={2.6} className="transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
         ))}
       </div>
 
-      {/* Modal Detail Artikel */}
+      {/* Modal Detail Artikel + Video YouTube */}
       {activeArticle && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-[#3B0D20]/45 p-4 backdrop-blur-[2px] sm:items-center"
           onClick={() => setActiveArticle(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border-2 border-[#E67AA6] bg-gradient-to-b from-[#FFF9FB] to-[#FFE8F1] p-5 shadow-2xl"
+            className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-3xl border-2 border-[#E67AA6] bg-gradient-to-b from-[#FFF9FB] to-[#FFE8F1] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -418,6 +445,18 @@ export default function EducationPage() {
                 <X size={16} />
               </button>
             </div>
+
+            {activeEmbedUrl && (
+              <div className="mt-3 overflow-hidden rounded-2xl border border-[#E67AA6] bg-black shadow-sm">
+                <iframe
+                  src={activeEmbedUrl}
+                  title={`Video ${activeArticle.title}`}
+                  className="aspect-video w-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            )}
 
             <p className="mt-3 text-xs font-medium leading-relaxed text-[#7C2C48]">
               {activeArticle.summary}
