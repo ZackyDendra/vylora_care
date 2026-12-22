@@ -81,6 +81,7 @@ interface LocalMedicationReminder {
 
 const MED_REMINDERS_KEY = 'vylora_medication_reminders_v1';
 const LOCAL_HISTORY_KEY = 'vylora_history_local_v1';
+const HISTORY_SYNC_EVENT = 'vylora_history_updated';
 const SEP = ' \u00B7 ';
 
 function normalizeTimeHHMM(raw?: string | null): string | null {
@@ -131,6 +132,36 @@ function writeMedOwner(medId: string, deviceId: string): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(getMedOwnerKey(medId), deviceId);
+  } catch {
+    // Abaikan jika storage diblokir
+  }
+}
+
+function appendLocalHistoryRecord(entry: {
+  id: string;
+  category: 'medication' | 'water' | 'urinary' | 'womens';
+  title: string;
+  note?: string;
+  recorded_at?: string;
+}) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    const next = [
+      {
+        id: entry.id,
+        category: entry.category,
+        type: entry.category,
+        title: entry.title,
+        note: entry.note ?? '',
+        recorded_at: entry.recorded_at ?? new Date().toISOString(),
+      },
+      ...list.filter((row) => String(row.id ?? '') !== entry.id),
+    ];
+    window.localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(HISTORY_SYNC_EVENT));
   } catch {
     // Abaikan jika storage diblokir
   }
@@ -282,7 +313,6 @@ export default function NotificationBell() {
       const json = (await res.json()) as HistoryPayload;
       setData(json);
 
-      // Prioritaskan jadwal lokal jika baru saja di-setup agar jam tidak tertimpa stale DB
       const mergedMeds =
         fallbackMeds.length > 0
           ? fallbackMeds
@@ -446,17 +476,31 @@ export default function NotificationBell() {
 
   const handleMarkTakenFromAlarm = async () => {
     if (!alarmMed) return;
+    const nowIso = new Date().toISOString();
+    const jamLabel = alarmMed.reminder_time || 'sekarang';
+    const title = `Sudah Minum ${alarmMed.medicine_name} (${alarmMed.dosage})`;
+    const detail = `Jam ${jamLabel}${SEP}${alarmMed.frequency}`;
+
     recordActivity({
       type: 'taken_medication',
-      title: `Sudah Minum ${alarmMed.medicine_name}`,
-      detail: `${alarmMed.dosage}${SEP}Jam ${alarmMed.reminder_time || 'sekarang'}`,
+      title,
+      detail,
+    });
+    appendLocalHistoryRecord({
+      id: `taken-${alarmMed.id}-${Date.now()}`,
+      category: 'medication',
+      title,
+      note: detail,
+      recorded_at: nowIso,
     });
     syncLocalState();
+
     await fetch(`/api/medications/${encodeURIComponent(alarmMed.id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_taken_today: true }),
     }).catch(() => {});
+
     handleStopAlarm();
     void loadHistory();
   };

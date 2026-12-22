@@ -24,6 +24,9 @@ interface HistoryItem {
   raw: Record<string, unknown>;
 }
 
+const LOCAL_HISTORY_KEY = 'vylora_history_local_v1';
+const HISTORY_SYNC_EVENT = 'vylora_history_updated';
+
 const CUTE_FONT_STYLE = {
   fontFamily:
     'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
@@ -76,7 +79,9 @@ function inferCategory(row: Record<string, unknown>): Exclude<HistoryCategory, '
   }
 
   const title = String(row.title ?? row.label ?? row.name ?? '').toLowerCase();
-  if (title.includes('obat') || title.includes('dosis')) return 'medication';
+  if (title.includes('obat') || title.includes('dosis') || title.includes('minum')) {
+    return 'medication';
+  }
   if (title.includes('urin')) return 'urinary';
   if (title.includes('wanita') || title.includes('haid') || title.includes('keputihan')) {
     return 'womens';
@@ -144,6 +149,34 @@ function normalizeHistoryRows(payload: unknown): HistoryItem[] {
         raw: row,
       };
     });
+}
+
+function readLocalHistoryItems(): HistoryItem[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
+    if (!raw) return [];
+    return normalizeHistoryRows(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function removeLocalHistoryIds(idsToRemove: Set<string>): void {
+  if (typeof window === 'undefined' || idsToRemove.size === 0) return;
+  try {
+    const raw = window.localStorage.getItem(LOCAL_HISTORY_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Array<Record<string, unknown>>;
+    if (!Array.isArray(parsed)) return;
+    const next = parsed.filter((row, idx) => {
+      const candidateId = String(row.id ?? row.uuid ?? row._id ?? idx);
+      return !idsToRemove.has(candidateId);
+    });
+    window.localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    // Abaikan error storage
+  }
 }
 
 function CatFace3D({
@@ -325,14 +358,22 @@ export default function HistoryPage() {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
+    const localRows = readLocalHistoryItems();
+
     try {
-      const res = await fetch('/api/history', { cache: 'no-store' });
+      const res = await fetch(`/api/history?t=${Date.now()}`, { cache: 'no-store' });
+      let apiRows: HistoryItem[] = [];
       if (res.ok) {
         const data = await res.json();
-        setItems(normalizeHistoryRows(data));
+        apiRows = normalizeHistoryRows(data);
       }
+
+      const merged = new Map<string, HistoryItem>();
+      for (const row of localRows) merged.set(row.id, row);
+      for (const row of apiRows) merged.set(row.id, row);
+      setItems(Array.from(merged.values()));
     } catch {
-      // Tetap pertahankan state yang ada jika gagal jaringan
+      setItems(localRows);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -340,7 +381,22 @@ export default function HistoryPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'medication' || tab === 'water' || tab === 'urinary' || tab === 'womens') {
+        setActiveFilter(tab);
+      }
+    }
+
     void fetchHistory(false);
+
+    const onSync = () => void fetchHistory(true);
+    window.addEventListener(HISTORY_SYNC_EVENT, onSync);
+    window.addEventListener('storage', onSync);
+    return () => {
+      window.removeEventListener(HISTORY_SYNC_EVENT, onSync);
+      window.removeEventListener('storage', onSync);
+    };
   }, [fetchHistory]);
 
   const counts = useMemo(() => {
@@ -394,12 +450,13 @@ export default function HistoryPage() {
         }
       }
 
+      removeLocalHistoryIds(new Set([item.id]));
       setItems((prev) => prev.filter((row) => row.id !== item.id));
       setConfirmDeleteId(null);
       showToast(
         deletedOnServer
           ? 'Riwayat berhasil dihapus.'
-          : 'Riwayat dihapus dari tampilan (cek endpoint DELETE /api/history).'
+          : 'Riwayat dihapus dari perangkat.'
       );
     } finally {
       setDeletingId(null);
@@ -426,6 +483,7 @@ export default function HistoryPage() {
         })
       );
 
+      removeLocalHistoryIds(targetIds);
       setItems((prev) => prev.filter((row) => !targetIds.has(row.id)));
       setConfirmClearFiltered(false);
       showToast(`${targets.length} riwayat berhasil dihapus.`);
@@ -436,7 +494,6 @@ export default function HistoryPage() {
 
   return (
     <div style={CUTE_FONT_STYLE} className="min-h-[calc(100dvh-74px)] space-y-3 px-4 pt-3.5 pb-24">
-      {/* Header 3D */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link
@@ -467,7 +524,6 @@ export default function HistoryPage() {
         </button>
       </div>
 
-      {/* Toast */}
       {toastMessage && (
         <div className="flex items-center gap-2 rounded-2xl border border-[#E67AA6] bg-gradient-to-r from-[#FFF6FA] to-[#FFE2EE] px-3.5 py-2 text-xs font-bold text-[#6E1F3E] shadow-sm">
           <Sparkles size={14} className="shrink-0 text-[#C9487C]" />
@@ -475,7 +531,6 @@ export default function HistoryPage() {
         </div>
       )}
 
-      {/* Search + Hapus Terfilter */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search
@@ -525,7 +580,6 @@ export default function HistoryPage() {
         )}
       </div>
 
-      {/* Penyaringan Kategori 3D */}
       <div className="flex flex-wrap gap-1.5">
         {FILTER_TABS.map((tab) => {
           const active = activeFilter === tab.key;
@@ -549,7 +603,6 @@ export default function HistoryPage() {
         })}
       </div>
 
-      {/* Daftar Riwayat 3D */}
       {loading ? (
         <div className="space-y-2.5">
           {[1, 2, 3, 4].map((skeleton) => (
@@ -605,7 +658,6 @@ export default function HistoryPage() {
                   </div>
                 </div>
 
-                {/* Tombol Hapus 3D */}
                 <div className="shrink-0">
                   {isConfirming ? (
                     <div className="flex items-center gap-1">
