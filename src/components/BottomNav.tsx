@@ -14,7 +14,7 @@ export default function BottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 z-50 flex w-full max-w-[430px] items-center justify-between border-t border-pink-100 bg-white/95 px-6 py-2.5 backdrop-blur-md">
+    <nav className="fixed bottom-0 z-50 flex w-full max-w-[430px] items-center justify-between border-t border-rose-200/80 bg-white/95 px-6 py-2.5 backdrop-blur-md">
       {menus.map((item) => {
         const Icon = item.icon;
         const active = pathname === item.href;
@@ -24,20 +24,20 @@ export default function BottomNav() {
             key={item.name}
             href={item.href}
             aria-current={active ? 'page' : undefined}
-            className={`group flex flex-col items-center gap-1 rounded-xl px-2 py-1 text-xs transition ${
+            className={`group flex flex-col items-center gap-1 rounded-xl px-2.5 py-1 text-xs transition ${
               active
-                ? 'font-semibold text-[#B85D7A]'
-                : 'font-medium text-slate-600 hover:text-[#B85D7A]'
+                ? 'font-bold text-[#9C4260]'
+                : 'font-semibold text-slate-600 hover:text-[#9C4260]'
             }`}
           >
             <div
               className={`rounded-xl p-1.5 transition ${
                 active
-                  ? 'bg-[#FCE4EC] text-[#B85D7A]'
-                  : 'bg-slate-100/80 text-slate-600 group-hover:bg-[#FCE4EC]/60 group-hover:text-[#B85D7A]'
+                  ? 'bg-[#F8D7E3] text-[#8A3652] ring-1 ring-[#E5A9BE]'
+                  : 'bg-slate-100 text-slate-700 group-hover:bg-[#FCE4EC] group-hover:text-[#9C4260]'
               }`}
             >
-              <Icon size={21} strokeWidth={active ? 2.4 : 2.15} />
+              <Icon size={21} strokeWidth={active ? 2.6 : 2.2} />
             </div>
             <span className="leading-tight tracking-tight">{item.name}</span>
           </Link>
