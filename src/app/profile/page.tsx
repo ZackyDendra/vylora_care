@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Volume2,
@@ -130,10 +131,12 @@ function CatFace3D({
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [volume, setVolume] = useState<number>(80);
   const [tone, setTone] = useState<AlarmToneId>('classic_bell');
   const [previewing, setPreviewing] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewTimerRef = useRef<number | null>(null);
@@ -214,6 +217,25 @@ export default function ProfilePage() {
     previewTimerRef.current = window.setTimeout(() => {
       setPreviewing(false);
     }, 3000);
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    stopPreview();
+
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('vylora_active_alarm_device_id');
+      }
+
+      router.replace('/login');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -377,10 +399,12 @@ export default function ProfilePage() {
 
       <button
         type="button"
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-gradient-to-b from-white to-[#FFF1F2] py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3] transition hover:bg-rose-50 active:translate-y-0.5"
+        disabled={loggingOut}
+        onClick={() => void handleLogout()}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-gradient-to-b from-white to-[#FFF1F2] py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3] transition hover:bg-rose-50 active:translate-y-0.5 disabled:opacity-60"
       >
         <LogOut size={15} />
-        Keluar Akun
+        {loggingOut ? 'Keluar...' : 'Keluar Akun'}
       </button>
     </div>
   );
