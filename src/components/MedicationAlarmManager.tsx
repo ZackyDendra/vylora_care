@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { startAlarmLoop, stopAlarmLoop } from '@/lib/alarmSound';
+import { startAlarmLoop, stopAlarmLoop, unlockAlarmAudio } from '@/lib/alarmSound';
 import {
   buildAlarmNotificationId,
   cancelMedicationAlarm,
@@ -29,6 +29,12 @@ function getCurrentHHMM(): string {
   return `${hh}:${mm}`;
 }
 
+function extractHHMMList(reminderTime: string): string[] {
+  const matches = reminderTime.match(/\b([01]\d|2[0-3]):[0-5]\d\b/g);
+  if (!matches) return [];
+  return matches.map((t) => t.padStart(5, '0'));
+}
+
 export default function MedicationAlarmManager({
   medications,
   onMarkTaken,
@@ -36,7 +42,7 @@ export default function MedicationAlarmManager({
   const [activeAlarm, setActiveAlarm] = useState<MedicationItem | null>(null);
   const [activeHHMM, setActiveHHMM] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const triggeredMinuteRef = useRef<string>('');
+  const triggeredKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -47,36 +53,43 @@ export default function MedicationAlarmManager({
 
   useEffect(() => {
     const checkSchedule = () => {
+      if (activeAlarm) return;
+
+      const now = new Date();
       const currentHHMM = getCurrentHHMM();
-      const todayKey = new Date().toDateString();
+      const todayKey = now.toDateString();
+
+      // Bersihkan trigger lama kalau ganti hari
+      for (const key of triggeredKeysRef.current) {
+        if (!key.startsWith(`${todayKey}_`)) {
+          triggeredKeysRef.current.delete(key);
+        }
+      }
 
       const dueMed = medications.find((med) => {
         if (med.is_taken_today) return false;
-        const times = med.reminder_time
-          .split(',')
-          .map((t) => t.trim().slice(0, 5));
+        const times = extractHHMMList(med.reminder_time || '');
         const triggerKey = `${todayKey}_${med.id}_${currentHHMM}`;
-        return (
-          times.includes(currentHHMM) &&
-          triggeredMinuteRef.current !== triggerKey
-        );
+        return times.includes(currentHHMM) && !triggeredKeysRef.current.has(triggerKey);
       });
 
       if (dueMed) {
-        triggeredMinuteRef.current = `${todayKey}_${dueMed.id}_${currentHHMM}`;
+        const triggerKey = `${todayKey}_${dueMed.id}_${currentHHMM}`;
+        triggeredKeysRef.current.add(triggerKey);
         setActiveAlarm(dueMed);
         setActiveHHMM(currentHHMM);
 
-        if (!Capacitor.isNativePlatform()) {
+        // Jalankan loop audio di web maupun WebView APK saat app aktif
+        void unlockAlarmAudio().finally(() => {
           startAlarmLoop(1200);
-        }
+        });
       }
     };
 
     checkSchedule();
-    const interval = setInterval(checkSchedule, 3000);
+    const interval = setInterval(checkSchedule, 2000);
     return () => clearInterval(interval);
-  }, [medications]);
+  }, [medications, activeAlarm]);
 
   const dismissCurrentAlarm = async () => {
     stopAlarmLoop();
@@ -127,7 +140,7 @@ export default function MedicationAlarmManager({
           {activeAlarm.medicine_name}
         </h2>
         <p className="mt-1 text-base text-slate-600">
-          Dosis: {activeAlarm.dosage} • Pukul {activeAlarm.reminder_time}
+          Dosis: {activeAlarm.dosage} • Pukul {activeHHMM || activeAlarm.reminder_time}
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">
