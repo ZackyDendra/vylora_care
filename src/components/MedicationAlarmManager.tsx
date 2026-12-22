@@ -59,12 +59,11 @@ export default function MedicationAlarmManager({
       const currentHHMM = getCurrentHHMM();
       const todayKey = now.toDateString();
 
-      // Bersihkan trigger lama kalau ganti hari
-      for (const key of triggeredKeysRef.current) {
+      triggeredKeysRef.current.forEach((key) => {
         if (!key.startsWith(`${todayKey}_`)) {
           triggeredKeysRef.current.delete(key);
         }
-      }
+      });
 
       const dueMed = medications.find((med) => {
         if (med.is_taken_today) return false;
@@ -79,7 +78,6 @@ export default function MedicationAlarmManager({
         setActiveAlarm(dueMed);
         setActiveHHMM(currentHHMM);
 
-        // Jalankan loop audio di web maupun WebView APK saat app aktif
         void unlockAlarmAudio().finally(() => {
           startAlarmLoop(1200);
         });
