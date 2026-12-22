@@ -1,70 +1,398 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, User, Flower2, LogOut } from 'lucide-react';
+import {
+  ArrowLeft,
+  Volume2,
+  VolumeX,
+  BellRing,
+  Play,
+  Square,
+  Check,
+  LogOut,
+  Droplets,
+  ShieldCheck,
+} from 'lucide-react';
 
-interface UserProfile {
-  name: string;
-  email: string;
-  daily_water_target: number;
+type AlarmToneId = 'soft_chime' | 'bubble_pop' | 'classic_bell' | 'urgent_pulse';
+
+interface AlarmToneOption {
+  id: AlarmToneId;
+  label: string;
+  desc: string;
+}
+
+const ALARM_VOLUME_KEY = 'vylora_alarm_volume_v1';
+const ALARM_TONE_KEY = 'vylora_alarm_tone_v1';
+const ALARM_SETTINGS_EVENT = 'vylora_alarm_settings_updated';
+
+const ALARM_TONES: AlarmToneOption[] = [
+  { id: 'soft_chime', label: 'Soft Chime', desc: 'Lembut & menenangkan' },
+  { id: 'bubble_pop', label: 'Bubble Pop', desc: 'Ceria ala 3D pastel' },
+  { id: 'classic_bell', label: 'Classic Bell', desc: 'Nada lonceng jelas' },
+  { id: 'urgent_pulse', label: 'Urgent Pulse', desc: 'Tegas untuk dosis penting' },
+];
+
+const CUTE_FONT_STYLE = {
+  fontFamily:
+    'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
+} as const;
+
+function CatFace3D({
+  className = '',
+  idSuffix = 'prof',
+}: {
+  className?: string;
+  idSuffix?: string;
+}) {
+  const coatGradId = `profCoat-${idSuffix}`;
+  const innerEarId = `profEar-${idSuffix}`;
+
+  return (
+    <svg
+      viewBox="0 0 76 46"
+      aria-hidden="true"
+      className={`pointer-events-none shrink-0 drop-shadow-[0_3px_4px_rgba(138,38,80,0.3)] ${className}`}
+    >
+      <defs>
+        <linearGradient id={coatGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFF9FC" />
+          <stop offset="65%" stopColor="#FFD6E7" />
+          <stop offset="100%" stopColor="#F5A9C8" />
+        </linearGradient>
+        <linearGradient id={innerEarId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="100%" stopColor="#E11D48" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 24 L15 5 L29 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M16.2 20 L17.6 10.5 L24.5 16.5 Z" fill={`url(#${innerEarId})`} />
+      <path
+        d="M64 24 L61 5 L47 17 Z"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M59.8 20 L58.4 10.5 L51.5 16.5 Z" fill={`url(#${innerEarId})`} />
+      <ellipse
+        cx="38"
+        cy="28"
+        rx="23"
+        ry="15.5"
+        fill={`url(#${coatGradId})`}
+        stroke="#D95B8E"
+        strokeWidth="2"
+      />
+      <ellipse cx="38" cy="18.5" rx="9" ry="3.2" fill="#FFFFFF" opacity="0.75" />
+      <circle cx="29.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="28.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+      <circle cx="46.5" cy="27.5" r="3.2" fill="#4A152A" />
+      <circle cx="45.4" cy="26.3" r="1.15" fill="#FFFFFF" />
+      <ellipse cx="23.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+      <ellipse cx="52.5" cy="31.5" rx="3.8" ry="2.1" fill="#FB7185" opacity="0.45" />
+      <path d="M36 30.2 L40 30.2 L38 32.8 Z" fill="#E11D48" />
+      <path
+        d="M34.3 34.3 Q36.2 36.8 38 34.2 Q39.8 36.8 41.7 34.3"
+        fill="none"
+        stroke="#7C2C48"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 export default function ProfilePage() {
-  const router = useRouter();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [volume, setVolume] = useState<number>(80);
+  const [tone, setTone] = useState<AlarmToneId>('classic_bell');
+  const [previewing, setPreviewing] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user) setUser(data.user);
-      })
-      .catch(() => {});
+    if (typeof window === 'undefined') return;
+    try {
+      const savedVol = Number(window.localStorage.getItem(ALARM_VOLUME_KEY));
+      if (!Number.isNaN(savedVol) && savedVol >= 0 && savedVol <= 100) {
+        setVolume(savedVol);
+      }
+      const savedTone = window.localStorage.getItem(ALARM_TONE_KEY) as AlarmToneId | null;
+      if (savedTone && ALARM_TONES.some((t) => t.id === savedTone)) {
+        setTone(savedTone);
+      }
+    } catch {
+      // Abaikan jika storage diblokir
+    }
   }, []);
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
-    router.refresh();
+  const stopPreview = () => {
+    if (previewTimerRef.current !== null) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setPreviewing(false);
+  };
+
+  useEffect(() => () => stopPreview(), []);
+
+  const persistAlarmSettings = (nextVolume: number, nextTone: AlarmToneId) => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(ALARM_VOLUME_KEY, String(nextVolume));
+      window.localStorage.setItem(ALARM_TONE_KEY, nextTone);
+      window.dispatchEvent(new Event(ALARM_SETTINGS_EVENT));
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+    setSavedNotice('Pengaturan alarm tersimpan');
+    window.setTimeout(() => {
+      setSavedNotice((prev) => (prev === 'Pengaturan alarm tersimpan' ? null : prev));
+    }, 1800);
+  };
+
+  const playTonePreview = async () => {
+    stopPreview();
+    if (volume <= 0) return;
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    const ctx = new AudioCtx();
+    audioCtxRef.current = ctx;
+    if (ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+
+    const gainLevel = Math.max(0.01, (volume / 100) * 0.35);
+    const now = ctx.currentTime;
+
+    const triggerNote = (freq: number, offset: number, duration: number, type: OscillatorType) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + offset);
+
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(gainLevel, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + duration + 0.02);
+    };
+
+    setPreviewing(true);
+
+    if (tone === 'soft_chime') {
+      triggerNote(523.25, 0, 0.35, 'sine');
+      triggerNote(659.25, 0.18, 0.4, 'sine');
+      triggerNote(783.99, 0.36, 0.55, 'sine');
+    } else if (tone === 'bubble_pop') {
+      triggerNote(440, 0, 0.14, 'triangle');
+      triggerNote(660, 0.14, 0.14, 'triangle');
+      triggerNote(880, 0.28, 0.2, 'triangle');
+    } else if (tone === 'urgent_pulse') {
+      triggerNote(920, 0, 0.18, 'sawtooth');
+      triggerNote(920, 0.24, 0.18, 'sawtooth');
+      triggerNote(1046, 0.48, 0.24, 'sawtooth');
+    } else {
+      triggerNote(784, 0, 0.22, 'sine');
+      triggerNote(987.77, 0.22, 0.22, 'sine');
+      triggerNote(784, 0.44, 0.35, 'sine');
+    }
+
+    previewTimerRef.current = window.setTimeout(() => {
+      stopPreview();
+    }, 1100);
   };
 
   return (
-    <div className="p-5 space-y-4">
-      <div className="flex items-center gap-3">
-        <Link href="/" className="p-2 bg-white rounded-full shadow-sm">
-          <ArrowLeft size={18} />
-        </Link>
-        <User size={20} className="text-violet-500" />
-        <h1 className="text-base font-bold text-slate-800">Profil Pengguna</h1>
+    <div
+      style={CUTE_FONT_STYLE}
+      className="mx-auto min-h-[calc(100dvh-74px)] max-w-[430px] space-y-4 px-4 pt-3.5 pb-24"
+    >
+      {/* Header 3D */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            aria-label="Kembali ke Beranda"
+            className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-white to-[#FFE4EF] text-[#8A2650] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_#D86B98] transition active:translate-y-0.5"
+          >
+            <ArrowLeft size={18} strokeWidth={2.5} />
+          </Link>
+          <div>
+            <h1 className="text-base font-bold leading-tight text-[#5C1D35]">Profil Pengguna</h1>
+            <p className="text-[11px] font-medium text-[#8A2650]">Akun & pengaturan alarm</p>
+          </div>
+        </div>
+        <CatFace3D idSuffix="header" className="h-7 w-11" />
       </div>
 
-      <div className="bg-white/90 rounded-2xl p-5 shadow-sm flex flex-col items-center text-center space-y-2">
-        <div className="w-16 h-16 rounded-full bg-pink-100 flex items-center justify-center text-[#B85D7A]">
-          <Flower2 size={32} />
+      {/* Kartu Profil 3D */}
+      <div className="rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#E67AA6] bg-gradient-to-b from-[#FFF4F8] to-[#FFD6E7] shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_0_#E6A2BE]">
+          <CatFace3D idSuffix="avatar" className="h-9 w-12" />
         </div>
-        <h2 className="text-base font-bold text-slate-800">
-          {user?.name || 'Memuat...'}
-        </h2>
-        <p className="text-xs text-gray-500">{user?.email || ''}</p>
-        <div className="w-full pt-3 border-t border-gray-100 text-left text-xs space-y-1.5">
-          <p>
-            <strong>Target Minum Harian:</strong>{' '}
-            {user?.daily_water_target || 2000} ml
-          </p>
-          <p>
-            <strong>Status Akun:</strong> Aktif
-          </p>
+        <h2 className="mt-3 text-base font-bold text-[#4A152A]">emil</h2>
+        <p className="text-xs font-medium text-[#8A2650]">emilianaasyahira@gmail.com</p>
+
+        <div className="mt-4 grid grid-cols-2 gap-2.5 text-left">
+          <div className="rounded-2xl border border-[#F2BED4] bg-white/90 p-3 shadow-[0_2px_0_#F5C7DB]">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#8A2650]">
+              <Droplets size={13} className="text-sky-600" />
+              <span>Target Minum</span>
+            </div>
+            <p className="mt-1 text-xs font-bold text-[#4A152A]">2000 ml / hari</p>
+          </div>
+
+          <div className="rounded-2xl border border-[#F2BED4] bg-white/90 p-3 shadow-[0_2px_0_#F5C7DB]">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#8A2650]">
+              <ShieldCheck size={13} className="text-emerald-600" />
+              <span>Status Akun</span>
+            </div>
+            <p className="mt-1 text-xs font-bold text-emerald-700">Aktif</p>
+          </div>
         </div>
       </div>
 
+      {/* Pengaturan Suara & Nada Dering Alarm 3D */}
+      <div className="space-y-4 rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[#E67AA6] bg-gradient-to-b from-[#FFF4F8] to-[#FFD6E7] text-[#C9487C] shadow-[0_3px_0_#E6A2BE]">
+              <BellRing size={17} />
+            </div>
+            <div>
+              <h2 className="text-xs font-bold text-[#5C1D35]">Suara & Nada Dering Alarm</h2>
+              <p className="text-[10px] font-medium text-[#8A2650]">
+                Atur volume dan nada pengingat obat
+              </p>
+            </div>
+          </div>
+
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-800">
+              <Check size={11} strokeWidth={3} />
+              Tersimpan
+            </span>
+          )}
+        </div>
+
+        {/* Slider Volume */}
+        <div className="space-y-2 rounded-2xl border border-[#F2BED4] bg-white/95 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+          <div className="flex items-center justify-between text-xs font-bold text-[#4A152A]">
+            <span className="inline-flex items-center gap-1.5">
+              {volume === 0 ? (
+                <VolumeX size={15} className="text-rose-500" />
+              ) : (
+                <Volume2 size={15} className="text-[#C9487C]" />
+              )}
+              Volume Alarm
+            </span>
+            <span className="rounded-full bg-[#FFE4EF] px-2.5 py-0.5 text-[11px] text-[#8A2650]">
+              {volume}%
+            </span>
+          </div>
+
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={volume}
+            aria-label="Volume alarm"
+            onChange={(e) => {
+              const nextVol = Number(e.target.value);
+              setVolume(nextVol);
+              persistAlarmSettings(nextVol, tone);
+            }}
+            className="h-2.5 w-full cursor-pointer accent-[#C9487C]"
+          />
+        </div>
+
+        {/* Pilihan Nada Dering */}
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-[#5C1D35]">Pilih Nada Dering</p>
+          <div className="grid grid-cols-2 gap-2">
+            {ALARM_TONES.map((item) => {
+              const active = tone === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTone(item.id);
+                    persistAlarmSettings(volume, item.id);
+                  }}
+                  className={`rounded-2xl border p-3 text-left transition active:translate-y-0.5 ${
+                    active
+                      ? 'border-[#B83B6D] bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_3px_0_#9E2F5B]'
+                      : 'border-[#E67AA6] bg-white text-[#4A152A] shadow-[0_3px_0_#F2BED4] hover:bg-[#FFF5F9]'
+                  }`}
+                >
+                  <p className="text-xs font-bold">{item.label}</p>
+                  <p
+                    className={`mt-0.5 text-[10px] ${
+                      active ? 'text-rose-100' : 'text-[#8A2650]'
+                    }`}
+                  >
+                    {item.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tombol Tes / Hentikan Preview */}
+        <div className="flex items-center gap-2 pt-0.5">
+          <button
+            type="button"
+            disabled={volume === 0}
+            onClick={() => void playTonePreview()}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#EB6F9F] to-[#C9487C] py-3 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_0_#9E2F5B] transition hover:brightness-105 active:translate-y-0.5 disabled:opacity-50"
+          >
+            <Play size={14} />
+            Tes Nada Dering
+          </button>
+
+          {previewing && (
+            <button
+              type="button"
+              onClick={stopPreview}
+              className="inline-flex items-center justify-center gap-1 rounded-full border border-rose-300 bg-white px-4 py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3]"
+            >
+              <Square size={13} />
+              Stop
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Keluar Akun */}
       <button
         type="button"
-        onClick={handleLogout}
-        className="w-full py-3 rounded-full bg-rose-50 text-rose-600 border border-rose-200 font-semibold text-xs flex items-center justify-center gap-2 hover:bg-rose-100 transition"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-gradient-to-b from-white to-[#FFF1F2] py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3] transition hover:bg-rose-50 active:translate-y-0.5"
       >
-        <LogOut size={16} />
+        <LogOut size={15} />
         Keluar Akun
       </button>
     </div>
