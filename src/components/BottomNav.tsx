@@ -148,7 +148,7 @@ export default function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center">
       <nav
         aria-label="Navigasi utama"
-        className="pointer-events-auto w-full max-w-[430px] border-t-2 border-[#E67AA6] bg-[#FFF9FB]/95 px-3 pt-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_18px_-10px_rgba(156,42,92,0.25)] backdrop-blur"
+        className="pointer-events-auto w-full max-w-[430px] border-t-2 border-[#E67AA6] bg-[#FFF9FB]/95 px-3 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_18px_-10px_rgba(156,42,92,0.25)] backdrop-blur"
       >
         <div className="grid grid-cols-4 gap-1">
           {NAV_ITEMS.map(({ href, label, key }) => {
@@ -171,7 +171,7 @@ export default function BottomNav() {
                     <svg
                       viewBox="0 0 40 10"
                       aria-hidden="true"
-                      className="pointer-events-none absolute -top-2 h-2.5 w-7 text-[#DF6898]"
+                      className="pointer-events-none absolute -top-2.5 h-2.5 w-7 text-[#DF6898]"
                     >
                       <path d="M4 9 L9 1 L15 9 Z M25 9 L31 1 L36 9 Z" fill="currentColor" />
                     </svg>
