@@ -1,4 +1,12 @@
-﻿export type AlarmToneId = 'soft_chime' | 'bubble_pop' | 'classic_bell' | 'urgent_pulse';
+﻿export type AlarmToneId =
+  | 'soft_chime'
+  | 'bubble_pop'
+  | 'classic_bell'
+  | 'urgent_pulse'
+  | 'negoro_angin'
+  | 'mardua_holong'
+  | 'dj_temanku_jahat_tante'
+  | 'mars_esa_unggul';
 
 export const ALARM_VOLUME_KEY = 'vylora_alarm_volume_v1';
 export const ALARM_TONE_KEY = 'vylora_alarm_tone_v1';
@@ -9,13 +17,26 @@ const VALID_TONES: AlarmToneId[] = [
   'bubble_pop',
   'classic_bell',
   'urgent_pulse',
+  'negoro_angin',
+  'mardua_holong',
+  'dj_temanku_jahat_tante',
+  'mars_esa_unggul',
 ];
+
+const TONE_FILES: Partial<Record<AlarmToneId, string>> = {
+  classic_bell: '/sounds/alarm.mp3',
+  negoro_angin: '/sounds/negoro-angin.mp3',
+  mardua_holong: '/sounds/mardua-holong.mp3',
+  dj_temanku_jahat_tante: '/sounds/dj-temanku-jahat-tante.mp3',
+  mars_esa_unggul: '/sounds/mars-esa-unggul.mp3',
+};
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let ctx: AudioContext | null = null;
 let audioEl: HTMLAudioElement | null = null;
+let activeAudioSrc: string | null = null;
 let audioUnlocked = false;
-let audioFileAvailable: boolean | null = null;
+const failedAudioSrc = new Set<string>();
 
 export function getAlarmVolume(): number {
   if (typeof window === 'undefined') return 80;
@@ -101,33 +122,39 @@ function ensureContext(): AudioContext | null {
   return ctx;
 }
 
-function ensureAudioElement(): HTMLAudioElement | null {
+function ensureAudioElementForTone(tone: AlarmToneId): HTMLAudioElement | null {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
-  if (audioFileAvailable === false) return null;
+  const src = TONE_FILES[tone];
+  if (!src || failedAudioSrc.has(src)) return null;
 
-  if (!audioEl) {
-    const el = new Audio('/sounds/alarm.mp3');
+  const vol = getNormalizedVolume();
+  if (!audioEl || activeAudioSrc !== src) {
+    if (audioEl) {
+      try {
+        audioEl.pause();
+      } catch {
+        // Abaikan
+      }
+    }
+    const el = new Audio(src);
     el.loop = true;
     el.preload = 'auto';
-    el.volume = getNormalizedVolume();
+    el.volume = vol;
     el.addEventListener('error', () => {
-      audioFileAvailable = false;
-      audioEl = null;
-    });
-    el.addEventListener('canplaythrough', () => {
-      audioFileAvailable = true;
+      failedAudioSrc.add(src);
+      if (audioEl === el) {
+        audioEl = null;
+        activeAudioSrc = null;
+      }
     });
     audioEl = el;
+    activeAudioSrc = src;
   } else {
-    audioEl.volume = getNormalizedVolume();
+    audioEl.volume = vol;
   }
   return audioEl;
 }
 
-/**
- * Panggil fungsi ini saat user mengetuk tombol di HP (misal klik bell, tes alarm,
- * simpan pengingat, atau aktifkan alarm) agar izin pemutaran suara di browser HP terbuka.
- */
 export async function unlockAlarmAudio(): Promise<void> {
   if (typeof window === 'undefined') return;
 
@@ -155,7 +182,7 @@ export async function unlockAlarmAudio(): Promise<void> {
   }
 
   const vol = getNormalizedVolume();
-  const el = ensureAudioElement();
+  const el = ensureAudioElementForTone(getAlarmTone());
   if (el && !audioUnlocked) {
     try {
       el.muted = false;
@@ -165,7 +192,6 @@ export async function unlockAlarmAudio(): Promise<void> {
       el.currentTime = 0;
       el.volume = vol;
       audioUnlocked = true;
-      audioFileAvailable = true;
     } catch {
       if (audioEl) {
         audioEl.volume = vol;
@@ -243,14 +269,14 @@ export async function playSynthAlarm(overrideTone?: AlarmToneId): Promise<void> 
   }
 }
 
-function startSynthInterval(ms: number) {
+function startSynthInterval(ms: number, tone: AlarmToneId) {
   if (timer) {
     clearInterval(timer);
     timer = null;
   }
-  playSynthAlarm().catch(() => {});
+  playSynthAlarm(tone).catch(() => {});
   timer = setInterval(() => {
-    playSynthAlarm().catch(() => {});
+    playSynthAlarm(tone).catch(() => {});
   }, ms);
 }
 
@@ -260,25 +286,21 @@ export function playMedicationAlarmSound() {
   if (vol <= 0) return;
 
   const tone = getAlarmTone();
-  if (tone !== 'classic_bell') {
-    playSynthAlarm(tone).catch(() => {});
-    return;
-  }
-
-  const el = ensureAudioElement();
+  const el = ensureAudioElementForTone(tone);
   if (el) {
     el.muted = false;
+    el.loop = false;
     el.volume = vol;
     el.currentTime = 0;
     const playPromise = el.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
-        playSynthAlarm().catch(() => {});
+        playSynthAlarm(tone).catch(() => {});
       });
     }
     return;
   }
-  playSynthAlarm().catch(() => {});
+  playSynthAlarm(tone).catch(() => {});
 }
 
 export function startAlarmLoop(ms = 1400) {
@@ -287,12 +309,7 @@ export function startAlarmLoop(ms = 1400) {
   if (vol <= 0) return;
 
   const tone = getAlarmTone();
-  if (tone !== 'classic_bell') {
-    startSynthInterval(ms);
-    return;
-  }
-
-  const el = ensureAudioElement();
+  const el = ensureAudioElementForTone(tone);
   if (el) {
     el.muted = false;
     el.loop = true;
@@ -301,13 +318,13 @@ export function startAlarmLoop(ms = 1400) {
     const playPromise = el.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
-        startSynthInterval(ms);
+        startSynthInterval(ms, tone);
       });
     }
     return;
   }
 
-  startSynthInterval(ms);
+  startSynthInterval(ms, tone);
 }
 
 export function stopAlarmLoop() {
@@ -327,8 +344,20 @@ export function stopAlarmLoop() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener(ALARM_SETTINGS_EVENT, () => {
+    const vol = getNormalizedVolume();
+    const tone = getAlarmTone();
+    const expectedSrc = TONE_FILES[tone] ?? null;
+    if (audioEl && activeAudioSrc !== expectedSrc) {
+      try {
+        audioEl.pause();
+      } catch {
+        // Abaikan
+      }
+      audioEl = null;
+      activeAudioSrc = null;
+    }
     if (audioEl) {
-      audioEl.volume = getNormalizedVolume();
+      audioEl.volume = vol;
     }
   });
 }

@@ -14,24 +14,43 @@ import {
   Droplets,
   ShieldCheck,
 } from 'lucide-react';
-
-type AlarmToneId = 'soft_chime' | 'bubble_pop' | 'classic_bell' | 'urgent_pulse';
+import {
+  ALARM_SETTINGS_EVENT,
+  ALARM_TONE_KEY,
+  ALARM_VOLUME_KEY,
+  type AlarmToneId,
+  getAlarmTone,
+  getAlarmVolume,
+  playSynthAlarm,
+  unlockAlarmAudio,
+} from '@/lib/alarmSound';
 
 interface AlarmToneOption {
   id: AlarmToneId;
   label: string;
   desc: string;
+  audioSrc?: string;
 }
 
-const ALARM_VOLUME_KEY = 'vylora_alarm_volume_v1';
-const ALARM_TONE_KEY = 'vylora_alarm_tone_v1';
-const ALARM_SETTINGS_EVENT = 'vylora_alarm_settings_updated';
-
 const ALARM_TONES: AlarmToneOption[] = [
+  { id: 'classic_bell', label: 'Classic Bell', desc: 'Nada lonceng jelas', audioSrc: '/sounds/alarm.mp3' },
   { id: 'soft_chime', label: 'Soft Chime', desc: 'Lembut & menenangkan' },
   { id: 'bubble_pop', label: 'Bubble Pop', desc: 'Ceria ala 3D pastel' },
-  { id: 'classic_bell', label: 'Classic Bell', desc: 'Nada lonceng jelas' },
   { id: 'urgent_pulse', label: 'Urgent Pulse', desc: 'Tegas untuk dosis penting' },
+  { id: 'negoro_angin', label: 'Negoro Angin', desc: 'Lagu lokal MP3', audioSrc: '/sounds/negoro-angin.mp3' },
+  { id: 'mardua_holong', label: 'Mardua Holong', desc: 'Lagu Batak MP3', audioSrc: '/sounds/mardua-holong.mp3' },
+  {
+    id: 'dj_temanku_jahat_tante',
+    label: 'DJ Tante',
+    desc: 'Remix MP3',
+    audioSrc: '/sounds/dj-temanku-jahat-tante.mp3',
+  },
+  {
+    id: 'mars_esa_unggul',
+    label: 'Mars Esa Unggul',
+    desc: 'Mars kampus MP3',
+    audioSrc: '/sounds/mars-esa-unggul.mp3',
+  },
 ];
 
 const CUTE_FONT_STYLE = {
@@ -116,23 +135,12 @@ export default function ProfilePage() {
   const [previewing, setPreviewing] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const savedVol = Number(window.localStorage.getItem(ALARM_VOLUME_KEY));
-      if (!Number.isNaN(savedVol) && savedVol >= 0 && savedVol <= 100) {
-        setVolume(savedVol);
-      }
-      const savedTone = window.localStorage.getItem(ALARM_TONE_KEY) as AlarmToneId | null;
-      if (savedTone && ALARM_TONES.some((t) => t.id === savedTone)) {
-        setTone(savedTone);
-      }
-    } catch {
-      // Abaikan jika storage diblokir
-    }
+    setVolume(getAlarmVolume());
+    setTone(getAlarmTone());
   }, []);
 
   const stopPreview = () => {
@@ -140,9 +148,14 @@ export default function ProfilePage() {
       window.clearTimeout(previewTimerRef.current);
       previewTimerRef.current = null;
     }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
+    if (previewAudioRef.current) {
+      try {
+        previewAudioRef.current.pause();
+        previewAudioRef.current.currentTime = 0;
+      } catch {
+        // Abaikan
+      }
+      previewAudioRef.current = null;
     }
     setPreviewing(false);
   };
@@ -158,6 +171,9 @@ export default function ProfilePage() {
     } catch {
       // Abaikan jika storage diblokir
     }
+    if (previewAudioRef.current) {
+      previewAudioRef.current.volume = Math.max(0, Math.min(1, nextVolume / 100));
+    }
     setSavedNotice('Pengaturan alarm tersimpan');
     window.setTimeout(() => {
       setSavedNotice((prev) => (prev === 'Pengaturan alarm tersimpan' ? null : prev));
@@ -168,59 +184,36 @@ export default function ProfilePage() {
     stopPreview();
     if (volume <= 0) return;
 
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
-    const ctx = new AudioCtx();
-    audioCtxRef.current = ctx;
-    if (ctx.state === 'suspended') {
-      await ctx.resume().catch(() => {});
-    }
-
-    const gainLevel = Math.max(0.01, (volume / 100) * 0.35);
-    const now = ctx.currentTime;
-
-    const triggerNote = (freq: number, offset: number, duration: number, type: OscillatorType) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now + offset);
-
-      gain.gain.setValueAtTime(0.0001, now + offset);
-      gain.gain.exponentialRampToValueAtTime(gainLevel, now + offset + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + duration);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + offset);
-      osc.stop(now + offset + duration + 0.02);
-    };
-
+    await unlockAlarmAudio();
+    const selected = ALARM_TONES.find((t) => t.id === tone);
     setPreviewing(true);
 
-    if (tone === 'soft_chime') {
-      triggerNote(523.25, 0, 0.35, 'sine');
-      triggerNote(659.25, 0.18, 0.4, 'sine');
-      triggerNote(783.99, 0.36, 0.55, 'sine');
-    } else if (tone === 'bubble_pop') {
-      triggerNote(440, 0, 0.14, 'triangle');
-      triggerNote(660, 0.14, 0.14, 'triangle');
-      triggerNote(880, 0.28, 0.2, 'triangle');
-    } else if (tone === 'urgent_pulse') {
-      triggerNote(920, 0, 0.18, 'sawtooth');
-      triggerNote(920, 0.24, 0.18, 'sawtooth');
-      triggerNote(1046, 0.48, 0.24, 'sawtooth');
-    } else {
-      triggerNote(784, 0, 0.22, 'sine');
-      triggerNote(987.77, 0.22, 0.22, 'sine');
-      triggerNote(784, 0.44, 0.35, 'sine');
+    if (selected?.audioSrc) {
+      const audio = new Audio(selected.audioSrc);
+      audio.volume = Math.max(0, Math.min(1, volume / 100));
+      previewAudioRef.current = audio;
+
+      audio.addEventListener('ended', stopPreview);
+      audio.addEventListener('error', () => {
+        stopPreview();
+        void playSynthAlarm(tone);
+      });
+
+      try {
+        await audio.play();
+        previewTimerRef.current = window.setTimeout(() => {
+          stopPreview();
+        }, 12000);
+        return;
+      } catch {
+        stopPreview();
+      }
     }
 
+    await playSynthAlarm(tone);
     previewTimerRef.current = window.setTimeout(() => {
-      stopPreview();
-    }, 1100);
+      setPreviewing(false);
+    }, 1200);
   };
 
   return (
@@ -228,7 +221,6 @@ export default function ProfilePage() {
       style={CUTE_FONT_STYLE}
       className="mx-auto min-h-[calc(100dvh-74px)] max-w-[430px] space-y-4 px-4 pt-3.5 pb-24"
     >
-      {/* Header 3D */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Link
@@ -246,7 +238,6 @@ export default function ProfilePage() {
         <CatFace3D idSuffix="header" className="h-7 w-11" />
       </div>
 
-      {/* Kartu Profil 3D */}
       <div className="rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#E67AA6] bg-gradient-to-b from-[#FFF4F8] to-[#FFD6E7] shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_0_#E6A2BE]">
           <CatFace3D idSuffix="avatar" className="h-9 w-12" />
@@ -273,7 +264,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Pengaturan Suara & Nada Dering Alarm 3D */}
       <div className="space-y-4 rounded-3xl border border-[#E67AA6] bg-gradient-to-b from-white via-[#FFF9FC] to-[#FFE8F2] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_5px_0_#E6A2BE]">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -296,7 +286,6 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Slider Volume */}
         <div className="space-y-2 rounded-2xl border border-[#F2BED4] bg-white/95 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
           <div className="flex items-center justify-between text-xs font-bold text-[#4A152A]">
             <span className="inline-flex items-center gap-1.5">
@@ -328,7 +317,6 @@ export default function ProfilePage() {
           />
         </div>
 
-        {/* Pilihan Nada Dering */}
         <div className="space-y-2">
           <p className="text-xs font-bold text-[#5C1D35]">Pilih Nada Dering</p>
           <div className="grid grid-cols-2 gap-2">
@@ -339,6 +327,7 @@ export default function ProfilePage() {
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    stopPreview();
                     setTone(item.id);
                     persistAlarmSettings(volume, item.id);
                   }}
@@ -362,7 +351,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Tombol Tes / Hentikan Preview */}
         <div className="flex items-center gap-2 pt-0.5">
           <button
             type="button"
@@ -387,7 +375,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Keluar Akun */}
       <button
         type="button"
         className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-gradient-to-b from-white to-[#FFF1F2] py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3] transition hover:bg-rose-50 active:translate-y-0.5"
