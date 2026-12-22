@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Bell, X, Volume2, AlarmClock, RotateCcw, Smartphone } from 'lucide-react';
+import { X, Volume2, AlarmClock, RotateCcw, Smartphone } from 'lucide-react';
 import {
   getRecordedActivities,
   ACTIVITY_EVENT_NAME,
@@ -215,9 +215,6 @@ export default function NotificationBell() {
       if (document.visibilityState === 'visible') {
         loadHistory();
         setRecordedActivities(getRecordedActivities());
-        if (alarmMed && !closingAlarm) {
-          startAlarmLoop(1600);
-        }
       }
     };
 
@@ -228,9 +225,20 @@ export default function NotificationBell() {
       clearInterval(timer);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, [loadHistory]);
+
+  useEffect(() => {
+    if (!alarmMed || closingAlarm) {
+      stopAlarmLoop();
+      return;
+    }
+
+    startAlarmLoop(1600);
+    return () => {
       stopAlarmLoop();
     };
-  }, [loadHistory, alarmMed, closingAlarm]);
+  }, [alarmMed, closingAlarm]);
 
   useEffect(() => {
     if (!data?.medications?.length) return;
@@ -266,7 +274,6 @@ export default function NotificationBell() {
           try {
             window.focus();
           } catch {}
-          startAlarmLoop(1600);
           triggerBrowserNotification(
             `ALARM OBAT (${targetHHMM})`,
             `Waktunya minum ${med.medicine_name} (${med.dosage}) — ketuk untuk membuka & mematikan alarm.`,
@@ -356,7 +363,6 @@ export default function NotificationBell() {
     try {
       window.focus();
     } catch {}
-    startAlarmLoop(1600);
     triggerBrowserNotification(
       `ALARM OBAT (${nowHHMM})`,
       `Waktunya minum ${sampleMed.medicine_name} (${sampleMed.dosage}) — klik Matikan untuk menghentikan.`,
@@ -608,11 +614,41 @@ export default function NotificationBell() {
         type="button"
         onClick={handleBellClick}
         aria-label="Pemberitahuan"
-        className="relative z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-slate-700 shadow-sm transition hover:bg-rose-50"
+        className="relative z-30 flex h-10 w-10 cursor-pointer items-center justify-center rounded-2xl border border-rose-200/80 bg-white shadow-sm transition hover:bg-rose-50 active:scale-95"
       >
-        <Bell size={18} />
+        <svg
+          viewBox="0 0 36 36"
+          aria-hidden="true"
+          className="h-7 w-7 drop-shadow-[0_2px_2px_rgba(120,53,15,0.28)]"
+        >
+          <defs>
+            <linearGradient id="vyloraBellGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="45%" stopColor="#FACC15" />
+              <stop offset="100%" stopColor="#CA8A04" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M18 5.5c-5.2 0-9 3.6-9 8.7v4.6c0 1.6-.6 3.1-1.7 4.3l-1.1 1.2c-.5.5-.1 1.4.6 1.4h18.4c.7 0 1.1-.9.6-1.4l-1.1-1.2c-1.1-1.2-1.7-2.7-1.7-4.3v-4.6c0-5.1-3.8-8.7-9-8.7Z"
+            fill="url(#vyloraBellGold)"
+            stroke="#A16207"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M14.3 10.2c1.2-1.4 2.8-2.2 4.7-2.3"
+            fill="none"
+            stroke="#FEF9C3"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M14.8 27.2a3.4 3.4 0 0 0 6.4 0h-6.4Z"
+            fill="#B45309"
+          />
+        </svg>
         {hasBadge && (
-          <span className="pointer-events-none absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
+          <span className="pointer-events-none absolute -top-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-[#EF4444] ring-2 ring-white shadow-xs" />
         )}
       </button>
 
