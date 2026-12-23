@@ -33,6 +33,12 @@ interface AlarmToneOption {
   audioSrc?: string;
 }
 
+interface ProfileUser {
+  name: string;
+  email: string;
+  daily_water_target: number;
+}
+
 const ALARM_TONES: AlarmToneOption[] = [
   { id: 'classic_bell', label: 'Classic Bell', desc: 'Nada lonceng jelas', audioSrc: '/sounds/alarm.mp3' },
   { id: 'soft_chime', label: 'Soft Chime', desc: 'Lembut & menenangkan' },
@@ -58,6 +64,8 @@ const CUTE_FONT_STYLE = {
   fontFamily:
     'var(--font-fredoka), var(--font-nunito), var(--font-quicksand), "Comic Sans MS", "Chalkboard SE", "Arial Rounded MT Bold", sans-serif',
 } as const;
+
+const PROFILE_CACHE_KEY = 'vylora_user_profile_cache';
 
 function CatFace3D({
   className = '',
@@ -132,6 +140,11 @@ function CatFace3D({
 
 export default function ProfilePage() {
   const router = useRouter();
+  const [profile, setProfile] = useState<ProfileUser>({
+    name: 'Memuat...',
+    email: '',
+    daily_water_target: 2000,
+  });
   const [volume, setVolume] = useState<number>(80);
   const [tone, setTone] = useState<AlarmToneId>('classic_bell');
   const [previewing, setPreviewing] = useState(false);
@@ -144,7 +157,73 @@ export default function ProfilePage() {
   useEffect(() => {
     setVolume(getAlarmVolume());
     setTone(getAlarmTone());
-  }, []);
+
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = window.localStorage.getItem(PROFILE_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached) as Partial<ProfileUser>;
+          setProfile((prev) => ({
+            name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name : prev.name,
+            email: typeof parsed.email === 'string' ? parsed.email : prev.email,
+            daily_water_target:
+              typeof parsed.daily_water_target === 'number' && parsed.daily_water_target > 0
+                ? parsed.daily_water_target
+                : prev.daily_water_target,
+          }));
+        }
+      } catch {
+        // Abaikan cache rusak
+      }
+    }
+
+    let active = true;
+    const loadSessionProfile = async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (res.status === 401) {
+          if (active) router.replace('/login');
+          return;
+        }
+        if (!res.ok) return;
+
+        const data = (await res.json().catch(() => null)) as
+          | { user?: Partial<ProfileUser> }
+          | Partial<ProfileUser>
+          | null;
+        const userData = data && 'user' in data && data.user ? data.user : data;
+        if (!active || !userData) return;
+
+        const nextProfile: ProfileUser = {
+          name:
+            typeof userData.name === 'string' && userData.name.trim()
+              ? userData.name.trim()
+              : 'Pengguna',
+          email: typeof userData.email === 'string' ? userData.email.trim() : '',
+          daily_water_target:
+            typeof userData.daily_water_target === 'number' && userData.daily_water_target > 0
+              ? userData.daily_water_target
+              : 2000,
+        };
+
+        setProfile(nextProfile);
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(nextProfile));
+          } catch {
+            // Abaikan
+          }
+        }
+      } catch {
+        // Biarkan fallback cache bila offline
+      }
+    };
+
+    void loadSessionProfile();
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const stopPreview = () => {
     if (previewTimerRef.current !== null) {
@@ -229,6 +308,7 @@ export default function ProfilePage() {
 
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem('vylora_active_alarm_device_id');
+        window.localStorage.removeItem(PROFILE_CACHE_KEY);
       }
 
       router.replace('/login');
@@ -264,8 +344,8 @@ export default function ProfilePage() {
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[#E67AA6] bg-gradient-to-b from-[#FFF4F8] to-[#FFD6E7] shadow-[inset_0_2px_4px_rgba(255,255,255,0.9),0_4px_0_#E6A2BE]">
           <CatFace3D idSuffix="avatar" className="h-9 w-12" />
         </div>
-        <h2 className="mt-3 text-base font-bold text-[#4A152A]">emil</h2>
-        <p className="text-xs font-medium text-[#8A2650]">emilianaasyahira@gmail.com</p>
+        <h2 className="mt-3 text-base font-bold text-[#4A152A]">{profile.name}</h2>
+        <p className="text-xs font-medium text-[#8A2650]">{profile.email}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 text-left">
           <div className="rounded-2xl border border-[#F2BED4] bg-white/90 p-3 shadow-[0_2px_0_#F5C7DB]">
@@ -273,7 +353,9 @@ export default function ProfilePage() {
               <Droplets size={13} className="text-sky-600" />
               <span>Target Minum</span>
             </div>
-            <p className="mt-1 text-xs font-bold text-[#4A152A]">2000 ml / hari</p>
+            <p className="mt-1 text-xs font-bold text-[#4A152A]">
+              {profile.daily_water_target} ml / hari
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#F2BED4] bg-white/90 p-3 shadow-[0_2px_0_#F5C7DB]">
