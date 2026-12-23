@@ -188,21 +188,25 @@ export default function ProfilePage() {
         if (!res.ok) return;
 
         const data = (await res.json().catch(() => null)) as
-          | { user?: Partial<ProfileUser> }
+          | { user?: Partial<ProfileUser> | null }
           | Partial<ProfileUser>
           | null;
-        const userData = data && 'user' in data && data.user ? data.user : data;
-        if (!active || !userData) return;
+        if (!active || !data || typeof data !== 'object') return;
+
+        const rawUser: Partial<ProfileUser> =
+          'user' in data && data.user && typeof data.user === 'object'
+            ? data.user
+            : (data as Partial<ProfileUser>);
 
         const nextProfile: ProfileUser = {
           name:
-            typeof userData.name === 'string' && userData.name.trim()
-              ? userData.name.trim()
+            typeof rawUser.name === 'string' && rawUser.name.trim()
+              ? rawUser.name.trim()
               : 'Pengguna',
-          email: typeof userData.email === 'string' ? userData.email.trim() : '',
+          email: typeof rawUser.email === 'string' ? rawUser.email.trim() : '',
           daily_water_target:
-            typeof userData.daily_water_target === 'number' && userData.daily_water_target > 0
-              ? userData.daily_water_target
+            typeof rawUser.daily_water_target === 'number' && rawUser.daily_water_target > 0
+              ? rawUser.daily_water_target
               : 2000,
         };
 
