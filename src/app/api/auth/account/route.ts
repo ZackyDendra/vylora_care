@@ -1,24 +1,28 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { SESSION_COOKIE } from '@/lib/auth';
 
-const prisma = new PrismaClient();
-
-// Pastikan nama cookie ini sama dengan yang dipakai di /api/auth/me dan /api/auth/login
-const SESSION_COOKIE_NAME = 'vylora_session';
+export const dynamic = 'force-dynamic';
 
 export async function DELETE() {
   try {
-    const cookieStore = cookies();
-    const userId = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const cookieStore = await cookies();
+    const userId = cookieStore.get(SESSION_COOKIE)?.value;
 
     if (!userId) {
       return NextResponse.json({ error: 'Tidak terautentikasi.' }, { status: 401 });
     }
 
-    // Karena semua relasi di schema.prisma sudah onDelete: Cascade,
-    // menghapus record user otomatis menghapus water_logs, urinary_logs,
-    // womens_health_logs, dan medications milik user tersebut.
+    const existingUser = await prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!existingUser) {
+      return NextResponse.json({ error: 'Akun tidak ditemukan.' }, { status: 404 });
+    }
+
     await prisma.users.delete({
       where: { id: userId },
     });
@@ -28,7 +32,7 @@ export async function DELETE() {
       message: 'Akun dan seluruh data berhasil dihapus.',
     });
 
-    response.cookies.set(SESSION_COOKIE_NAME, '', {
+    response.cookies.set(SESSION_COOKIE, '', {
       httpOnly: true,
       sameSite: 'lax',
       path: '/',
@@ -37,7 +41,7 @@ export async function DELETE() {
 
     return response;
   } catch (error) {
-    console.error('Error deleting account:', error);
+    console.error('DELETE ACCOUNT ERROR:', error);
     return NextResponse.json(
       { error: 'Terjadi kesalahan saat menghapus akun.' },
       { status: 500 }
