@@ -14,6 +14,7 @@ import {
   LogOut,
   Droplets,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import {
   ALARM_SETTINGS_EVENT,
@@ -150,6 +151,7 @@ export default function ProfilePage() {
   const [previewing, setPreviewing] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewTimerRef = useRef<number | null>(null);
@@ -322,6 +324,41 @@ export default function ProfilePage() {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    if (deletingAccount || loggingOut) return;
+    const confirmed = window.confirm(
+      'Hapus akun Vylora Care dan seluruh data terkait secara permanen?'
+    );
+    if (!confirmed) return;
+
+    setDeletingAccount(true);
+    stopPreview();
+
+    try {
+      const res = await fetch('/api/auth/account', { method: 'DELETE' });
+      if (!res.ok) {
+        window.alert(
+          'Penghapusan otomatis belum tersedia. Kirim permintaan ke dendrazacky@gmail.com.'
+        );
+        return;
+      }
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('vylora_active_alarm_device_id');
+        window.localStorage.removeItem(PROFILE_CACHE_KEY);
+      }
+
+      router.replace('/login');
+      router.refresh();
+    } catch {
+      window.alert(
+        'Terjadi kendala jaringan. Kirim permintaan penghapusan akun ke dendrazacky@gmail.com.'
+      );
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   return (
     <div
       style={CUTE_FONT_STYLE}
@@ -485,12 +522,22 @@ export default function ProfilePage() {
 
       <button
         type="button"
-        disabled={loggingOut}
+        disabled={loggingOut || deletingAccount}
         onClick={() => void handleLogout()}
         className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-gradient-to-b from-white to-[#FFF1F2] py-3 text-xs font-bold text-rose-700 shadow-[0_3px_0_#FECDD3] transition hover:bg-rose-50 active:translate-y-0.5 disabled:opacity-60"
       >
         <LogOut size={15} />
         {loggingOut ? 'Keluar...' : 'Keluar Akun'}
+      </button>
+
+      <button
+        type="button"
+        disabled={deletingAccount || loggingOut}
+        onClick={() => void handleDeleteAccount()}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-300 bg-gradient-to-b from-[#FFF5F5] to-[#FFE4E6] py-3 text-xs font-bold text-rose-800 shadow-[0_3px_0_#FDA4AF] transition hover:bg-rose-100 active:translate-y-0.5 disabled:opacity-60"
+      >
+        <Trash2 size={15} />
+        {deletingAccount ? 'Menghapus Akun...' : 'Hapus Akun & Data'}
       </button>
     </div>
   );
